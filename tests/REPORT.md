@@ -1,6 +1,6 @@
 # SQLitePGQ test report
 
-Generated: 2026-12-31 23:59:16  
+Generated: 2027-01-01 15:55:44  
 Reference: DuckDB 2.0.1 + duckpgq (community); brute-force path oracle `tests/pathoracle.py`  
 Candidate: SQLite 3.55.0 + `target/release/libsqlitepgq.dylib` (pgq_version: 0.1.0)  
 Corpus: `tests/corpus/{queries,paths,weighted}.pgq` (117 cases), each run under engines: `default`, `cte`, `csr`
@@ -189,7 +189,7 @@ Parser/planner fuzz: 2000 mutated queries -> 18 ran, 1982 clean errors, **0 cras
 
 Plan cache invalidation, streaming / early stop, per-connection engine isolation. Each check runs in its own process. PENDING = an API the check needs does not exist yet.
 
-**Summary:** PASS: 35
+**Summary:** PASS: 46
 
 | Check | Status | Time | Detail |
 |--|--|--|--|
@@ -214,19 +214,19 @@ WHERE ("a"."id" = 1) AND ("k"."s" = "a"."id" AND "k"."d" = "b"."id")
 | `cache_data_change_same_conn[cte]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] -> [2] |
 | `cache_data_change_other_conn[cte]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] -> [1, 4] -> (other DDL) [3, 4] |
 | `cache_data_change_in_transaction[cte]` | PASS | 0.0s | in txn [1, 2, 3, 4], after rollback [2, 3, 4] |
-| `stream_limit_quantified[cte]` | PASS | 0.3s | INFO (cte materialises by design): LIMIT 5 109 ms vs full 139 ms (125784 rows) |
+| `stream_limit_quantified[cte]` | PASS | 0.3s | INFO (cte materialises by design): LIMIT 5 115 ms vs full 149 ms (125784 rows) |
 | `stream_large_quantified_count[cte]` | PASS | 0.1s | 11038 pairs == recursive CTE |
 | `stream_modify_while_open[cte]` | PASS | 0.1s | no crash; open cursor yielded 27058 rows; fresh query 27010 == join |
 | `cache_data_change_same_conn[csr]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] -> [2] |
 | `cache_data_change_other_conn[csr]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] -> [1, 4] -> (other DDL) [3, 4] |
 | `cache_data_change_in_transaction[csr]` | PASS | 0.0s | in txn [1, 2, 3, 4], after rollback [2, 3, 4] |
-| `stream_limit_quantified[csr]` | PASS | 0.0s | all-pairs LIMIT 5: 3 ms (single source full: 0 ms) |
+| `stream_limit_quantified[csr]` | PASS | 0.1s | all-pairs LIMIT 5: 3 ms (single source full: 1 ms) |
 | `stream_large_quantified_count[csr]` | PASS | 0.1s | 11038 pairs == recursive CTE |
 | `stream_modify_while_open[csr]` | PASS | 0.1s | no crash; open cursor yielded 27058 rows; fresh query 27010 == join |
-| `stream_limit_fixed` | PASS | 0.1s | full 108000 rows 40 ms, LIMIT 10 0.0 ms |
-| `stream_vtab_limit` | PASS | 0.1s | vtab full 35 ms, LIMIT 3 0.0 ms |
+| `stream_limit_fixed` | PASS | 0.1s | full 108000 rows 44 ms, LIMIT 10 0.1 ms |
+| `stream_vtab_limit` | PASS | 0.1s | vtab full 37 ms, LIMIT 3 0.1 ms |
 | `stream_large_full_result` | PASS | 0.1s | 108000 rows == plain join |
-| `stream_early_stop_reuse` | PASS | 0.0s | connection reusable after abandoned cursors |
+| `stream_early_stop_reuse` | PASS | 0.1s | connection reusable after abandoned cursors |
 | `stream_interleaved_cursors` | PASS | 0.1s | interleaved 600 + 9000 rows |
 | `stream_nested_in_join` | PASS | 0.0s | 120 rows in correlated join |
 | `stream_max_paths_limit` | PASS | 0.0s | error as expected: pgq: path result limit of 2 paths per source exceeded; raise it with pgq_config('max_paths', n) or b |
@@ -235,6 +235,17 @@ WHERE ("a"."id" = 1) AND ("k"."s" = "a"."id" AND "k"."d" = "b"."id")
 | `engine_threads` | PASS | 0.1s | 5 threads x 150 iterations, engines stable |
 | `engine_env_seed` | PASS | 0.1s | SQLITEPGQ_ENGINE seeds new connections only |
 | `engine_per_query_override` | PASS | 0.0s | third argument does not change the connection engine |
+| `safe_literal_is_not_sql` | PASS | 0.0s | literal kept, no rows deleted |
+| `safe_bfs_rejects_writes` | PASS | 0.0s | error as expected: pgq: the edge query must be read-only |
+| `safe_self_reference` | PASS | 0.0s | error as expected: pgq: graph queries are nested more than 16 levels deep (does a graph_table read itself?) |
+| `safe_busy_leaves_no_transaction` | PASS | 0.0s | error as expected: database is locked |
+| `safe_view_needs_direct_use` | PASS | 0.0s | error as expected: unsafe use of virtual table "f" |
+| `cache_attached_database[cte]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] |
+| `cache_attached_database[csr]` | PASS | 0.0s | [2, 3, 4] -> [1, 2, 3, 4] |
+| `vtab_filters_keep_rows` | PASS | 0.0s | 13 filters match a plain table |
+| `negative_rowids_multi_table` | PASS | 0.0s | same paths under cte and csr |
+| `bind_parameters_rejected` | PASS | 0.0s | error as expected: bind parameter :x is not supported inside a graph query; use a literal, or filter the result outside |
+| `argument_edge_cases` | PASS | 0.0s | error as expected: pgq: max_len 4294967296 is too large |
 
 ## Phase-2 fuzzing (`tests/fuzz2.py`)
 

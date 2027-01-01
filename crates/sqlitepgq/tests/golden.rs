@@ -2,9 +2,10 @@
 //! (Homebrew sqlite or `$SQLITE3_BIN`; macOS /usr/bin/sqlite3 cannot load
 //! extensions) and compare query output.
 //!
-//! Tests are skipped (with a message) if no capable sqlite3 binary is found.
+//! Without a capable sqlite3 binary the tests are skipped with a message. They
+//! fail instead if `CI` or `SQLITE3_BIN` is set, so a run cannot pass untested.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const SETUP: &str = r#"
@@ -26,29 +27,37 @@ SELECT pgq_create_graph('CREATE PROPERTY GRAPH g
 
 fn sqlite_bin() -> Option<PathBuf> {
     let mut cands: Vec<PathBuf> = Vec::new();
-    if let Ok(p) = std::env::var("SQLITE3_BIN") {
+    let explicit = std::env::var("SQLITE3_BIN").ok();
+    let required = explicit.is_some() || std::env::var_os("CI").is_some();
+    if let Some(p) = explicit {
         cands.push(p.into());
+    } else {
+        cands.push("/opt/homebrew/opt/sqlite/bin/sqlite3".into());
+        cands.push("/usr/local/opt/sqlite/bin/sqlite3".into());
+        if !cfg!(target_os = "macos") {
+            cands.push("sqlite3".into());
+        }
     }
-    cands.push("/opt/homebrew/opt/sqlite/bin/sqlite3".into());
-    cands.push("/usr/local/opt/sqlite/bin/sqlite3".into());
-    if !cfg!(target_os = "macos") {
-        cands.push("sqlite3".into());
-    }
-    cands.into_iter().find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
+    let bin = cands
+        .into_iter()
+        .find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false));
+    assert!(bin.is_some() || !required, "no working sqlite3 binary found (SQLITE3_BIN or CI is set)");
+    bin
 }
 
 fn ext_path() -> PathBuf {
     // `cargo test` builds only the rlib for integration tests, so build the
     // cdylib explicitly (once per test binary) to avoid loading a stale one.
     static BUILT: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    // target/<profile>/deps/golden-xxxx -> target/<profile>/libsqlitepgq
-    let exe = std::env::current_exe().unwrap();
-    let dir = exe.parent().unwrap().parent().unwrap().to_path_buf();
+    // CARGO_TARGET_TMPDIR is <target>/tmp. The location of the test binary itself
+    // depends on the Cargo version, so do not derive the path from it.
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap().join(profile);
     BUILT.get_or_init(|| {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let mut cmd = Command::new(cargo);
         cmd.args(["build", "-p", "sqlitepgq", "--lib"]);
-        if dir.file_name().is_some_and(|n| n == "release") {
+        if profile == "release" {
             cmd.arg("--release");
         }
         let st = cmd.status().expect("failed to run cargo build");
@@ -629,7 +638,7 @@ fn rollback_does_not_leave_stale_csr() {
 fn keyspace_plan_skips_destination_join() {
     let q = "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{1,3}(b:Person) COLUMNS (b.id AS id)";
     if let Some(s) = run(&format!("SELECT pgq_to_sql('g', '{q}', 'csr');")) {
-        assert!(s.contains("-- pgq:targets SELECT rowid FROM \"Person\"") && !s.contains("AS \"b\""), "{s}");
+        assert!(s.contains(", 'SELECT rowid FROM \"Person\"')") && !s.contains("AS \"b\""), "{s}");
     }
 }
 

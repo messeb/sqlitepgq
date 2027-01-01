@@ -507,6 +507,138 @@ def engine_per_query_override():
     return "third argument does not change the connection engine"
 
 
+# ------------------------------------------------------------------ security and correctness regressions
+def expect_error(fn, text):
+    try:
+        rows = fn()
+    except sqlite3.Error as e:
+        assert text in str(e), f"unexpected error: {e}"
+        return f"error as expected: {str(e)[:120]}"
+    raise AssertionError(f"no error, got {rows}")
+
+
+def safe_literal_is_not_sql():
+    """A correctly escaped value must stay a value, whatever text it contains."""
+    con = small_db(engine="csr")
+    evil = "\n-- pgq:targets DELETE FROM p RETURNING id --"
+    for sel in ("", "ALL SHORTEST "):
+        q = f"MATCH {sel}(a:P WHERE a.id = 1)-[k:K WHERE k.w <> '{evil}']->+(b:P) COLUMNS (b.id AS b)"
+        rows = bset(gt(con, "g", q))
+        n = con.execute("SELECT count(*) FROM p").fetchone()[0]
+        assert rows == [2, 3, 4] and n == 4, (sel, rows, n)
+    return "literal kept, no rows deleted"
+
+
+def safe_bfs_rejects_writes():
+    con = small_db()
+    out = []
+    for f in ("pgq_bfs", "pgq_paths"):
+        out.append(expect_error(
+            lambda: con.execute(f"SELECT * FROM {f}('DELETE FROM p RETURNING id, id', 1)").fetchall(), "read-only"))
+    assert con.execute("SELECT count(*) FROM p").fetchone()[0] == 4
+    return out[0]
+
+
+def safe_self_reference():
+    con = small_db()
+    con.execute("CREATE VIRTUAL TABLE f USING graph_table(graph = g, "
+                "query = 'MATCH (a:P) COLUMNS ((SELECT count(*) FROM f) AS n)')")
+    msg = expect_error(lambda: con.execute("SELECT * FROM f").fetchall(), "nested")
+    assert len(gt(con, "g", FIX)) == 1, "connection unusable after the error"
+    return msg
+
+
+def safe_busy_leaves_no_transaction():
+    path = os.path.join(tempfile.mkdtemp(), "g.db")
+    c1 = small_db(path)
+    c2 = connect(path)
+    c1.execute("PRAGMA busy_timeout = 0")
+    reader = c2.execute("SELECT * FROM p")
+    reader.fetchone()
+    msg = expect_error(lambda: c1.execute("SELECT pgq_create_graph(?)", (ddl("e2"),)).fetchall(), "locked")
+    assert not c1.in_transaction, "transaction left open"
+    reader.close()
+    c2.execute("INSERT INTO p VALUES (9, 'z')")
+    assert bset(gt(c1, "g", FIX)) == [2], "failed DDL must not change the graph"
+    return msg
+
+
+def safe_view_needs_direct_use():
+    con = small_db()
+    con.execute("CREATE VIRTUAL TABLE f USING graph_table(graph = g, query = 'MATCH (a:P) COLUMNS (a.id AS id)')")
+    con.execute("CREATE VIEW v AS SELECT * FROM f")
+    assert len(con.execute("SELECT * FROM f").fetchall()) == 4
+    return expect_error(lambda: con.execute("SELECT * FROM v").fetchall(), "unsafe use")
+
+
+def cache_attached_database(engine):
+    d = tempfile.mkdtemp()
+    aux = os.path.join(d, "aux.db")
+    c2 = connect(aux)
+    c2.executescript(SMALL)
+    c1 = connect(os.path.join(d, "main.db"), engine)
+    c1.execute("ATTACH ? AS aux", (aux,))
+    c1.execute("SELECT pgq_create_graph(?)", (
+        "CREATE PROPERTY GRAPH g VERTEX TABLES (aux.p LABEL P) EDGE TABLES (aux.e1 SOURCE KEY (s) REFERENCES p (id) "
+        "DESTINATION KEY (d) REFERENCES p (id) LABEL K)",)).fetchall()
+    a = bset(gt(c1, "g", QUANT))
+    c2.execute("INSERT INTO e1 VALUES (4, 1, 1)")
+    b = bset(gt(c1, "g", QUANT))
+    assert a == [2, 3, 4] and b == [1, 2, 3, 4], (a, b)
+    return f"{a} -> {b}"
+
+
+def vtab_filters_keep_rows():
+    """Constraint pushdown must not drop rows that SQLite's own comparison accepts."""
+    con = connect()
+    con.executescript("CREATE TABLE q (id INTEGER PRIMARY KEY, t TEXT, nc TEXT COLLATE NOCASE);"
+                      "CREATE TABLE r (s, d);"
+                      "INSERT INTO q VALUES (1, 'A', 'alice'), (2, 'b', 'bob'), (3, 'c', 'ALICE');")
+    con.execute("SELECT pgq_create_graph('CREATE PROPERTY GRAPH h VERTEX TABLES (q LABEL Q) EDGE TABLES (r SOURCE "
+                "KEY (s) REFERENCES q (id) DESTINATION KEY (d) REFERENCES q (id))')").fetchall()
+    con.execute("CREATE VIRTUAL TABLE f USING graph_table(graph = h, "
+                "query = 'MATCH (a:Q) COLUMNS (a.id AS id, a.t AS t, a.nc AS nc)')")
+    con.execute("CREATE TEMP TABLE plain AS SELECT id + 0 AS id, t || '' AS t, nc || '' AS nc FROM q")
+    wheres = ["t = 'a' COLLATE NOCASE", "t = 'A'", "nc = 'alice'", "nc <> 'ALICE'", "nc > 'B'", "nc <= 'ALICE'",
+              "id < '2'", "t > 5", "id = 2", "id IS 2", "t LIKE 'a'", "t GLOB 'A'", "id BETWEEN 2 AND 3"]
+    for w in wheres:
+        got = con.execute(f"SELECT id FROM f WHERE {w} ORDER BY id").fetchall()
+        want = con.execute(f"SELECT id FROM plain WHERE {w} ORDER BY id").fetchall()
+        assert got == want, (w, got, want)
+    return f"{len(wheres)} filters match a plain table"
+
+
+def negative_rowids_multi_table():
+    con = connect()
+    con.executescript("CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE b (id INTEGER PRIMARY KEY);"
+                      "CREATE TABLE k (s INTEGER, d INTEGER); INSERT INTO a VALUES (-7), (-5), (3);"
+                      "INSERT INTO b VALUES (-1); INSERT INTO k VALUES (-7, -5), (-5, 3);"
+                      "CREATE TABLE l (s INTEGER, d INTEGER); INSERT INTO l VALUES (3, -1);")
+    con.execute("SELECT pgq_create_graph('CREATE PROPERTY GRAPH n VERTEX TABLES (a LABEL A, b LABEL B) EDGE TABLES ("
+                "k SOURCE KEY (s) REFERENCES a (id) DESTINATION KEY (d) REFERENCES a (id) LABEL K, "
+                "l SOURCE KEY (s) REFERENCES a (id) DESTINATION KEY (d) REFERENCES b (id) LABEL L)')").fetchall()
+    for eng in ("cte", "csr"):
+        q = "MATCH p = ANY SHORTEST (x:A WHERE x.id = -7)-[e:K|L]->{1,4}(y:A|B) COLUMNS (y.id AS b, vertices(p) AS v)"
+        rows = {r["b"]: r["v"] for r in gt(con, "n", q, eng)}
+        assert rows == {-5: [-7, -5], 3: [-7, -5, 3], -1: [-7, -5, 3, -1]}, (eng, rows)
+    return "same paths under cte and csr"
+
+
+def bind_parameters_rejected():
+    con = small_db()
+    return expect_error(
+        lambda: gt(con, "g", "MATCH (a:P WHERE a.id = :x)-[k:K]->(b:P) COLUMNS (b.id AS b)"), "bind parameter")
+
+
+def argument_edge_cases():
+    con = small_db()
+    expect_error(lambda: con.execute("SELECT pgq_drop_graph('abc\u00e9')").fetchall(), "does not exist")
+    con.execute("SELECT pgq_create_graph(?)", (ddl().replace("GRAPH g", "GRAPH dropbox"),)).fetchall()
+    con.execute("SELECT pgq_drop_graph('dropbox')").fetchall()
+    return expect_error(
+        lambda: con.execute("SELECT * FROM pgq_bfs('SELECT s, d FROM e1', 1, 1, 4294967296)").fetchall(), "max_len")
+
+
 CHECKS = [
     ("cache_hits_counted", cache_hits_counted),
     ("cache_replace_graph_other_edge_table", cache_replace_graph_other_edge_table),
@@ -542,6 +674,17 @@ CHECKS += [
     ("engine_threads", engine_threads),
     ("engine_env_seed", engine_env_seed),
     ("engine_per_query_override", engine_per_query_override),
+    ("safe_literal_is_not_sql", safe_literal_is_not_sql),
+    ("safe_bfs_rejects_writes", safe_bfs_rejects_writes),
+    ("safe_self_reference", safe_self_reference),
+    ("safe_busy_leaves_no_transaction", safe_busy_leaves_no_transaction),
+    ("safe_view_needs_direct_use", safe_view_needs_direct_use),
+    ("cache_attached_database[cte]", lambda: cache_attached_database("cte")),
+    ("cache_attached_database[csr]", lambda: cache_attached_database("csr")),
+    ("vtab_filters_keep_rows", vtab_filters_keep_rows),
+    ("negative_rowids_multi_table", negative_rowids_multi_table),
+    ("bind_parameters_rejected", bind_parameters_rejected),
+    ("argument_edge_cases", argument_edge_cases),
 ]
 
 

@@ -69,7 +69,8 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
                 let conn = unsafe { ctx.get_connection()? };
                 let t = arg.trim_start();
                 let events = host_event_bus(&st);
-                if t.len() >= 4 && t[..4].eq_ignore_ascii_case("drop") {
+                if t.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("drop")) && t.trim_end().len() > 4
+                {
                     catalog::execute_ddl_with(&conn, &arg, &events).map_err(user_err)
                 } else {
                     catalog::drop_graph_with(&conn, arg.trim(), if_exists, &events).map_err(user_err)
@@ -193,7 +194,7 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
                 .into_iter()
                 .skip(1)
                 .map(|v| match v.as_i64() {
-                    Some(i) if k > 1 => (i / k).into(),
+                    Some(i) if k > 1 => i.div_euclid(k).into(),
                     _ => v,
                 })
                 .collect();
@@ -234,7 +235,7 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
             let out: Vec<serde_json::Value> = arr
                 .into_iter()
                 .map(|v| match v.as_i64() {
-                    Some(i) if k > 1 => (i / k).into(),
+                    Some(i) if k > 1 => i.div_euclid(k).into(),
                     _ => v,
                 })
                 .collect();

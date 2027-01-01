@@ -112,7 +112,9 @@ impl RowsCursor {
 
 unsafe impl VTabCursor for RowsCursor {
     fn filter(&mut self, idx_num: c_int, idx_str: Option<&CStr>, args: &Filters<'_>) -> Result<()> {
+        let state = self.state.clone();
         guard("xFilter", || {
+            let _depth = state.enter().map_err(merr)?;
             self.rows.clear();
             self.pos = 0;
             self.stmt = None;
@@ -153,13 +155,17 @@ unsafe impl VTabCursor for RowsCursor {
                             let col: usize = col.parse().map_err(|_| merr("bad idx_str"))?;
                             let cname = qi(&plan.columns[col].name);
                             let p = n + 1;
+                            // Unary plus removes the column's affinity, which the outer
+                            // comparison does not have; COLLATE BINARY matches the outer
+                            // collation (see best_index). `=` and `IS` accept a superset
+                            // without them and stay index-friendly.
                             let c = match op {
                                 "eq" => format!("{cname} = ?{p}"),
-                                "gt" => format!("{cname} > ?{p}"),
-                                "ge" => format!("{cname} >= ?{p}"),
-                                "lt" => format!("{cname} < ?{p}"),
-                                "le" => format!("{cname} <= ?{p}"),
-                                "ne" => format!("{cname} <> ?{p}"),
+                                "gt" => format!("+{cname} COLLATE BINARY > ?{p}"),
+                                "ge" => format!("+{cname} COLLATE BINARY >= ?{p}"),
+                                "lt" => format!("+{cname} COLLATE BINARY < ?{p}"),
+                                "le" => format!("+{cname} COLLATE BINARY <= ?{p}"),
+                                "ne" => format!("+{cname} COLLATE BINARY <> ?{p}"),
                                 "is" => format!("{cname} IS ?{p}"),
                                 "like" => format!("{cname} LIKE ?{p}"),
                                 "glob" => format!("{cname} GLOB ?{p}"),
@@ -212,7 +218,11 @@ unsafe impl VTabCursor for RowsCursor {
     fn next(&mut self) -> Result<()> {
         self.pos += 1;
         if let Some(st) = self.stmt.as_mut() {
-            let r = guard("xNext", || st.step());
+            let state = self.state.clone();
+            let r = guard("xNext", || {
+                let _depth = state.enter().map_err(merr)?;
+                st.step()
+            });
             self.stmt_row = r?;
         }
         Ok(())
@@ -415,6 +425,8 @@ unsafe impl VTab for GraphTableTab {
     ) -> Result<(Cow<'static, CStr>, Self)> {
         guard("graph_table xConnect", || {
             let h = unsafe { db.handle() };
+            // like the other query modules: not from views or triggers of an untrusted schema
+            db.config(VTabConfig::DirectOnly)?;
             let mut graph = None;
             let mut query = None;
             let mut engine = None;
@@ -466,6 +478,11 @@ unsafe impl VTab for GraphTableTab {
             let mut used = Vec::new();
             for (i, c) in info.constraints().enumerate() {
                 if !c.is_usable() || c.column() < 0 {
+                    continue;
+                }
+                // The inner query compares with BINARY; under another collation it
+                // would drop rows that SQLite's own re-check can no longer restore.
+                if !info.collation(i)?.eq_ignore_ascii_case("BINARY") {
                     continue;
                 }
                 let op = match c.operator() {
@@ -544,7 +561,7 @@ unsafe impl VTab for BfsTab {
             let h = unsafe { db.handle() };
             db.config(VTabConfig::DirectOnly)?;
             Ok((
-                Cow::Borrowed(c"CREATE TABLE x(d, len, vertices, edges, edge_sql HIDDEN, source HIDDEN, min_len HIDDEN, max_len HIDDEN, want_paths HIDDEN, id_div HIDDEN)"),
+                Cow::Borrowed(c"CREATE TABLE x(d, len, vertices, edges, edge_sql HIDDEN, source HIDDEN, min_len HIDDEN, max_len HIDDEN, want_paths HIDDEN, id_div HIDDEN, targets_sql HIDDEN)"),
                 BfsTab { base: ffi::sqlite3_vtab::default(), db: h, state: state_of(aux)? },
             ))
         })
@@ -552,7 +569,7 @@ unsafe impl VTab for BfsTab {
 
     fn best_index(&self, info: &mut IndexInfo) -> Result<bool> {
         guard("pgq_bfs xBestIndex", || {
-            let Some(n) = tvf_best_index(info, 4, 6, 2)? else {
+            let Some(n) = tvf_best_index(info, 4, 7, 2)? else {
                 return Ok(false);
             };
             // Optional pushdown of `d = ?` (single target: early-exit search).
@@ -596,6 +613,31 @@ fn int_arg(vals: &[Value], i: usize, default: i64) -> Result<i64> {
     }
 }
 
+/// `min_len` (argument 3, default 1) and `max_len` (argument 4, negative = unbounded).
+fn length_bounds(vals: &[Value]) -> Result<(u32, u32)> {
+    let bound = |name: &str, n: i64| {
+        u32::try_from(n)
+            .ok()
+            .filter(|n| *n < pgq_csr::UNBOUNDED)
+            .ok_or_else(|| merr(format!("pgq: {name} {n} is too large")))
+    };
+    let min = bound("min_len", int_arg(vals, 2, 1)?.max(0))?;
+    let max = match int_arg(vals, 3, -1)? {
+        n if n < 0 => pgq_csr::UNBOUNDED,
+        n => bound("max_len", n)?,
+    };
+    Ok((min, max))
+}
+
+/// The optional `targets_sql` argument.
+fn targets_arg(vals: &[Value], i: usize) -> Result<Option<&str>> {
+    match vals.get(i) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Text(s)) => Ok(Some(s)),
+        Some(_) => Err(merr("pgq: targets_sql must be text")),
+    }
+}
+
 fn bfs_rows(
     conn: &Connection,
     state: &Arc<ConnState>,
@@ -617,15 +659,13 @@ fn bfs_rows(
         Some(Value::Real(f)) if f.fract() == 0.0 => Some(f as i64),
         Some(_) => return Ok(Vec::new()), // NULL / non-integer target matches nothing
     };
-    let min = int_arg(vals, 2, 1)?.max(0) as u32;
-    let max_raw = int_arg(vals, 3, -1)?;
-    let max = if max_raw < 0 { pgq_csr::UNBOUNDED } else { max_raw as u32 };
+    let (min, max) = length_bounds(vals)?;
     let want_paths = int_arg(vals, 4, 0)? != 0;
     let div = int_arg(vals, 5, 1)?.max(1);
     if min > max {
         return Ok(Vec::new());
     }
-    let entry = csr_cache::get(conn, state, &edge_sql).map_err(merr)?;
+    let entry = csr_cache::get(conn, state, &edge_sql, targets_arg(vals, 6)?).map_err(merr)?;
     let mut out = Vec::new();
     if !entry.csr.contains(source) {
         if min == 0 && target.is_none_or(|t| t == source) {
@@ -635,7 +675,7 @@ fn bfs_rows(
         return Ok(out);
     }
     let fmt = |verts: &[i64], edges: &[usize]| -> (Value, Value) {
-        let vs: Vec<String> = verts.iter().skip(1).map(|x| (x / div).to_string()).collect();
+        let vs: Vec<String> = verts.iter().skip(1).map(|x| x.div_euclid(div).to_string()).collect();
         let es: Vec<String> = edges.iter().map(|e| entry.eids[*e].to_string()).collect();
         (Value::Text(format!("[{}]", vs.join(","))), Value::Text(format!("[{}]", es.join(","))))
     };
@@ -673,7 +713,7 @@ fn bfs_rows(
 
 // ====================================================================== pgq_paths
 
-/// `pgq_paths(edge_sql, source, min_len, max_len, mode, selector, k, want_paths, id_div, edge_div)`:
+/// `pgq_paths(edge_sql, source, min_len, max_len, mode, selector, k, want_paths, id_div, edge_div, targets_sql)`:
 /// path selectors (ALL / ANY / SHORTEST / CHEAPEST variants) x path modes over the CSR.
 #[repr(C)]
 pub struct PathsTab {
@@ -699,7 +739,7 @@ unsafe impl VTab for PathsTab {
             let h = unsafe { db.handle() };
             db.config(VTabConfig::DirectOnly)?;
             Ok((
-                Cow::Borrowed(c"CREATE TABLE x(d, len, cost, vertices, edges, edge_sql HIDDEN, source HIDDEN, min_len HIDDEN, max_len HIDDEN, mode HIDDEN, selector HIDDEN, k HIDDEN, want_paths HIDDEN, id_div HIDDEN, edge_div HIDDEN)"),
+                Cow::Borrowed(c"CREATE TABLE x(d, len, cost, vertices, edges, edge_sql HIDDEN, source HIDDEN, min_len HIDDEN, max_len HIDDEN, mode HIDDEN, selector HIDDEN, k HIDDEN, want_paths HIDDEN, id_div HIDDEN, edge_div HIDDEN, targets_sql HIDDEN)"),
                 PathsTab { base: ffi::sqlite3_vtab::default(), db: h, state: state_of(aux)? },
             ))
         })
@@ -707,7 +747,7 @@ unsafe impl VTab for PathsTab {
 
     fn best_index(&self, info: &mut IndexInfo) -> Result<bool> {
         guard("pgq_paths xBestIndex", || {
-            let Some(n) = tvf_best_index(info, 5, 10, 2)? else {
+            let Some(n) = tvf_best_index(info, 5, 11, 2)? else {
                 return Ok(false);
             };
             let mut d_slot = None;
@@ -799,9 +839,7 @@ fn paths_rows(
         Some(Value::Real(f)) if f.fract() == 0.0 => Some(f as i64),
         Some(_) => return Ok(Vec::new()),
     };
-    let min = int_arg(vals, 2, 1)?.max(0) as u32;
-    let max_raw = int_arg(vals, 3, -1)?;
-    let max = if max_raw < 0 { pgq_csr::UNBOUNDED } else { max_raw as u32 };
+    let (min, max) = length_bounds(vals)?;
     let mode = parse_mode(&text_arg(vals, 4, "walk")?)?;
     let k = int_arg(vals, 6, 1)?.clamp(0, u32::MAX as i64) as u32;
     let selector = parse_selector(&text_arg(vals, 5, "any_shortest")?, k)?;
@@ -811,7 +849,7 @@ fn paths_rows(
     if min > max {
         return Ok(Vec::new());
     }
-    let entry = csr_cache::get(conn, state, &edge_sql).map_err(merr)?;
+    let entry = csr_cache::get(conn, state, &edge_sql, targets_arg(vals, 10)?).map_err(merr)?;
     let mut out = Vec::new();
     if !entry.csr.contains(source) {
         // an isolated start vertex only has the empty path
@@ -850,7 +888,7 @@ fn paths_rows(
                 if i > 0 {
                     buf.push(',');
                 }
-                let _ = write!(buf, "{}", v / div);
+                let _ = write!(buf, "{}", v.div_euclid(div));
             }
             buf.push(']');
             let vj = Value::Text(buf.clone());
@@ -860,7 +898,7 @@ fn paths_rows(
                 if i > 0 {
                     buf.push(',');
                 }
-                let _ = write!(buf, "{}", entry.eids[*e] / ediv);
+                let _ = write!(buf, "{}", entry.eids[*e].div_euclid(ediv));
             }
             buf.push(']');
             (vj, Value::Text(buf.clone()))

@@ -202,11 +202,6 @@ pub(crate) fn vertex_filters(sc: &Scope, key: &str, extra: &[Vec<Tok>]) -> Resul
     Ok(out)
 }
 
-/// Separates an edge query from the vertex-set query of a key-space
-/// traversal: edges whose arriving key (`t`) is not in that set are dropped
-/// while building the CSR. A SQL line comment, so the text stays runnable.
-pub const TARGETS_MARKER: &str = "\n-- pgq:targets ";
-
 /// How a quantified edge is evaluated: `general` = path selector, mode or
 /// cost (pgq_paths / windowed CTE), else plain reachability (pgq_bfs / CTE).
 pub(crate) fn quant_plan(b: &Binder, ei: usize, opts: &Options) -> (bool, bool, QuantKind) {
@@ -524,14 +519,17 @@ fn render_combo_with(
                             }
                         }
                     }
-                    let mut edge_sql = branches.join(" UNION ALL ");
-                    if key_only {
-                        // The join to the destination used to drop arriving keys without a
-                        // vertex row; the CSR builder now does that against this rowid set.
+                    let edge_sql = branches.join(" UNION ALL ");
+                    // Key space: the join to the destination used to drop arriving keys
+                    // without a vertex row; the CSR builder does that against this rowid
+                    // set. It is a separate argument, because `edge_sql` contains literals
+                    // from the query and could imitate any in-band separator.
+                    let targets = if key_only {
                         let tv = &g.vertices[combo.vt[r].table];
-                        edge_sql
-                            .push_str(&format!("{TARGETS_MARKER}SELECT rowid FROM {}", qtable(&tv.schema, &tv.table)));
-                    }
+                        format!(", {}", qs(&format!("SELECT rowid FROM {}", qtable(&tv.schema, &tv.table))))
+                    } else {
+                        String::new()
+                    };
                     let lt = combo.vt[l].table;
                     let rt = combo.vt[r].table;
                     let left_id = enc(lt, format!("{la}.rowid"));
@@ -548,7 +546,7 @@ fn render_combo_with(
                             QuantKind::Csr => {
                                 uses_csr = true;
                                 from.push(format!(
-                                    "pgq_paths({}, {left_id}, {}, {}, {}, {}, {sel_k}, {}, {k}, {ke}) AS {qa}",
+                                    "pgq_paths({}, {left_id}, {}, {}, {}, {}, {sel_k}, {}, {k}, {ke}{targets}) AS {qa}",
                                     qs(&edge_sql),
                                     q.min,
                                     q.max.map(|m| m as i64).unwrap_or(-1),
@@ -633,7 +631,7 @@ fn render_combo_with(
                             QuantKind::Csr => {
                                 uses_csr = true;
                                 from.push(format!(
-                                    "pgq_bfs({}, {left_id}, {}, {}, {}, {k}) AS {qa}",
+                                    "pgq_bfs({}, {left_id}, {}, {}, {}, {k}{targets}) AS {qa}",
                                     qs(&edge_sql),
                                     q.min,
                                     q.max.map(|m| m as i64).unwrap_or(-1),
@@ -705,7 +703,8 @@ fn render_combo_with(
                         continue;
                     }
                     let right_match = if k > 1 {
-                        format!("{ra}.rowid = {qa}.d / {k} AND {qa}.d % {k} = {rt}")
+                        // exact division: `/` and `%` truncate towards zero, rowids may be negative
+                        format!("{ra}.rowid = ({qa}.d - {rt}) / {k} AND ({qa}.d - {rt}) % {k} = 0")
                     } else {
                         format!("{ra}.rowid = {qa}.d")
                     };

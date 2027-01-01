@@ -177,12 +177,12 @@ fn keyspace_reach_skips_destination_join() {
     assert!(!s.contains("\"Student\" AS \"b\""), "{s}");
     assert!(s.contains("\"_q1\".d AS \"id\""), "{s}");
     assert!(s.contains("(\"_q1\".d = 7)"), "{s}");
-    assert!(s.contains("-- pgq:targets SELECT rowid FROM \"Student\"'"), "{s}");
+    assert!(s.contains(", 'SELECT rowid FROM \"Student\"')"), "{s}");
     // backward step filters the arriving side (src)
     let s = q("MATCH (a:Student WHERE a.id = 1)<-[k:Knows]-{1,2}(b:Student) COLUMNS (b.id AS id)", &csr);
     assert!(
         s.contains("\"k\".\"dst\" AS f, \"k\".\"src\" AS t")
-            && s.contains("-- pgq:targets SELECT rowid FROM \"Student\"")
+            && s.contains(", 'SELECT rowid FROM \"Student\"')")
             && !s.contains("AS \"b\""),
         "{s}"
     );
@@ -193,7 +193,7 @@ fn keyspace_reach_skips_destination_join() {
         "MATCH (a:Student WHERE a.id = 1)-[k:Knows]->{1,4}(b:Student) COLUMNS (b.id AS id, b.name AS n)",
     ] {
         let s = q(t, &csr);
-        assert!(s.contains("\"Student\" AS \"b\"") && !s.contains("pgq:targets"), "{t}: {s}");
+        assert!(s.contains("\"Student\" AS \"b\"") && !s.contains("SELECT rowid FROM"), "{t}: {s}");
     }
     // b reused elsewhere, or a non-rowid key, or the CTE engine: unchanged
     let s =

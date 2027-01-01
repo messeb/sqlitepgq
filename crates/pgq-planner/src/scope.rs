@@ -356,6 +356,12 @@ impl<'a> Scope<'a> {
         let mut prev_end: Option<usize> = None;
         while i < toks.len() {
             let t = &toks[i];
+            if t.kind == TokKind::Param {
+                return err(format!(
+                    "bind parameter {} is not supported inside a graph query; use a literal, or filter the result outside",
+                    t.text
+                ));
+            }
             let start = t.start;
             let prev_is_dot = i > 0 && toks[i - 1].is_punct(".");
             let next = toks.get(i + 1);

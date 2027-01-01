@@ -40,7 +40,6 @@ pub use catalog::*;
 pub use error::PlanError;
 pub use options::{Engine, Options};
 pub use plan::{ColumnInfo, Plan};
-pub use render::TARGETS_MARKER;
 
 pub(crate) use binder::*;
 pub(crate) use error::err;

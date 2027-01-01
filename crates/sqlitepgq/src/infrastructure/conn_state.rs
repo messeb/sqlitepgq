@@ -13,12 +13,24 @@ use pgq_catalog::DataVersion;
 use pgq_planner::{qi, qs, Engine, Options, Plan};
 use rusqlite::Connection;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const DEFAULT_MAX_PATHS: u64 = 1_000_000;
 const PLAN_CACHE_CAP: usize = 256;
 pub const CSR_CACHE_CAP: usize = 16;
+/// Nested virtual-table calls allowed on one connection. A `graph_table` whose
+/// query reads the table itself would otherwise overflow the stack.
+const MAX_DEPTH: usize = 16;
+
+/// Leaves the nesting level entered by [`ConnState::enter`] when dropped.
+pub struct DepthGuard(Arc<ConnState>);
+
+impl Drop for DepthGuard {
+    fn drop(&mut self) {
+        self.0.depth.fetch_sub(1, Ordering::Relaxed);
+    }
+}
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -48,6 +60,7 @@ pub struct CachedPlan {
     validity: (i64, i64),
 }
 
+type CsrKey = (String, Option<String>);
 type PlanKey = (String, String, u8);
 
 #[derive(Default)]
@@ -63,8 +76,10 @@ pub struct ConnState {
     plans: Mutex<PlanCache>,
     hits: AtomicU64,
     misses: AtomicU64,
-    /// edge_sql -> CSR
-    pub csr: Mutex<HashMap<String, Arc<CsrEntry>>>,
+    /// (edge_sql, targets_sql) -> CSR
+    pub csr: Mutex<HashMap<CsrKey, Arc<CsrEntry>>>,
+    /// Number of virtual-table callbacks currently on the stack.
+    depth: AtomicUsize,
     /// Last data version seen by the CSR cache (source of `DataChanged`).
     last_version: Mutex<Option<DataVersion>>,
 }
@@ -79,8 +94,20 @@ impl ConnState {
             hits: AtomicU64::new(0),
             misses: AtomicU64::new(0),
             csr: Mutex::new(HashMap::new()),
+            depth: AtomicUsize::new(0),
             last_version: Mutex::new(None),
         })
+    }
+
+    /// Enter a virtual-table callback that runs SQL; an error if nested too deeply.
+    pub fn enter(self: &Arc<Self>) -> Result<DepthGuard, String> {
+        let guard = DepthGuard(self.clone());
+        if self.depth.fetch_add(1, Ordering::Relaxed) >= MAX_DEPTH {
+            return Err(format!(
+                "pgq: graph queries are nested more than {MAX_DEPTH} levels deep (does a graph_table read itself?)"
+            ));
+        }
+        Ok(guard)
     }
 
     pub fn engine(&self) -> Engine {

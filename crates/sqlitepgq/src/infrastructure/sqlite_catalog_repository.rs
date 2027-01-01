@@ -130,17 +130,19 @@ impl<'c> SqliteGraphCatalogRepository<'c> {
     }
 
     fn with_savepoint<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
+        // The outermost RELEASE commits and can fail (e.g. SQLITE_BUSY). The
+        // savepoint then stays open and must be undone like any other failure.
+        let owns_transaction = self.conn.is_autocommit();
         self.conn.execute_batch("SAVEPOINT pgq_catalog").map_err(storage)?;
-        match f() {
-            Ok(v) => {
-                self.conn.execute_batch("RELEASE pgq_catalog").map_err(storage)?;
-                Ok(v)
-            }
-            Err(e) => {
-                let _ = self.conn.execute_batch("ROLLBACK TO pgq_catalog; RELEASE pgq_catalog");
-                Err(e)
-            }
+        let result = f().and_then(|v| {
+            self.conn.execute_batch("RELEASE pgq_catalog").map_err(storage)?;
+            Ok(v)
+        });
+        if result.is_err() {
+            let undo = if owns_transaction { "ROLLBACK" } else { "ROLLBACK TO pgq_catalog; RELEASE pgq_catalog" };
+            let _ = self.conn.execute_batch(undo);
         }
+        result
     }
 
     fn delete_rows(&self, name: &str) -> R<()> {

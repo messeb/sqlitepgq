@@ -15,6 +15,9 @@ pub struct DataVersion {
     pub total_changes: i64,
     pub data_version: i64,
     pub schema_version: i64,
+    /// Fingerprint of the data and schema versions of all databases other than
+    /// `main` (attached files, `temp`); graphs may use tables in them.
+    pub attached: u64,
 }
 
 impl DataVersion {
