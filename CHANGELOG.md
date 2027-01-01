@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Stale `csr` results after another connection changed an attached database
 - A transaction left open when `pgq_create_graph` hit a busy database
 - Process crash when a `graph_table` read itself
+- `pgq_cache_stats()` and `pgq_describe_graph()` failed on strict SQLite builds such as Ubuntu's
 
 ### Security
 

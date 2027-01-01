@@ -45,6 +45,8 @@ const JSON_SUBTYPE: Option<std::os::raw::c_uint> = Some(74);
 pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
     let det = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC | FunctionFlags::SQLITE_INNOCUOUS;
     let det_json = det | FunctionFlags::SQLITE_RESULT_SUBTYPE;
+    // functions that return JSON_SUBTYPE must say so, or strict SQLite builds raise "misuse"
+    let json = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_RESULT_SUBTYPE;
     let direct = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DIRECTONLY;
 
     conn.create_scalar_function("pgq_version", 0, det, |_| guard("pgq_version", || Ok(VERSION.to_string())))?;
@@ -100,7 +102,7 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
         })?;
     }
 
-    conn.create_scalar_function("pgq_describe_graph", 1, FunctionFlags::SQLITE_UTF8, |ctx| {
+    conn.create_scalar_function("pgq_describe_graph", 1, json, |ctx| {
         guard("pgq_describe_graph", || {
             let name = text_arg(ctx, 0, "pgq_describe_graph: name")?;
             let conn = unsafe { ctx.get_connection()? };
@@ -159,7 +161,7 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
 
     {
         let st0 = st.clone();
-        conn.create_scalar_function("pgq_cache_stats", 0, FunctionFlags::SQLITE_UTF8, move |_| {
+        conn.create_scalar_function("pgq_cache_stats", 0, json, move |_| {
             guard("pgq_cache_stats", || Ok((st0.stats_json(), JSON_SUBTYPE)))
         })?;
         let st1 = st.clone();
