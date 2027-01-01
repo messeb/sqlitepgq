@@ -235,7 +235,12 @@ impl<'g> Binder<'g> {
     }
 
     /// Vertex tables an edge occurrence allows at the side of `v`.
-    pub(crate) fn edge_side_tables(&self, occ: &EdgeOcc, v: &str, labelled_only: bool) -> Option<BTreeSet<VertexTableId>> {
+    pub(crate) fn edge_side_tables(
+        &self,
+        occ: &EdgeOcc,
+        v: &str,
+        labelled_only: bool,
+    ) -> Option<BTreeSet<VertexTableId>> {
         let ev = &self.vars[&occ.var];
         if labelled_only && ev.labels.is_none() {
             return None;

@@ -20,9 +20,13 @@ pub mod schema;
 
 pub use definition::GraphDefinitionService;
 pub use error::{CatalogError, ElementKind};
-pub use events::{DataVersion, DomainEvent, EventBus, EventPublisher, EventSubscriber, NoopPublisher, RecordingPublisher};
+pub use events::{
+    DataVersion, DomainEvent, EventBus, EventPublisher, EventSubscriber, NoopPublisher, RecordingPublisher,
+};
 pub use memory::InMemoryGraphCatalogRepository;
-pub use model::{Discriminator, EdgeTable, EdgeTableId, Endpoint, Graph, Property, PropertyGraph, VertexTable, VertexTableId};
+pub use model::{
+    Discriminator, EdgeTable, EdgeTableId, Endpoint, Graph, Property, PropertyGraph, VertexTable, VertexTableId,
+};
 pub use names::{ColumnName, ElementName, GraphName, Label, PropertyName, SchemaName, TableName};
 pub use repository::{GraphCatalogRepository, GraphSummary};
 pub use schema::{ColumnSchema, ForeignKeyColumn, SchemaIntrospector, TableSchema};

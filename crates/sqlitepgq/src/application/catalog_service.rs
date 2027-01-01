@@ -16,7 +16,11 @@ pub struct CatalogService<'a> {
 }
 
 impl<'a> CatalogService<'a> {
-    pub fn new(repo: &'a dyn GraphCatalogRepository, schema: &'a dyn SchemaIntrospector, events: &'a dyn EventPublisher) -> Self {
+    pub fn new(
+        repo: &'a dyn GraphCatalogRepository,
+        schema: &'a dyn SchemaIntrospector,
+        events: &'a dyn EventPublisher,
+    ) -> Self {
         CatalogService { repo, schema, events }
     }
 
@@ -93,7 +97,12 @@ mod tests {
         fn foreign_keys(&self, _: Option<&SchemaName>, _: &TableName) -> Result<Vec<ForeignKeyColumn>, CatalogError> {
             Ok(vec![])
         }
-        fn first_dangling_key(&self, _: &PropertyGraph, _: usize, _: Endpoint<'_>) -> Result<Option<String>, CatalogError> {
+        fn first_dangling_key(
+            &self,
+            _: &PropertyGraph,
+            _: usize,
+            _: Endpoint<'_>,
+        ) -> Result<Option<String>, CatalogError> {
             Ok(None)
         }
     }
@@ -106,7 +115,10 @@ mod tests {
         let ddl = "CREATE PROPERTY GRAPH g VERTEX TABLES (person)";
         assert_eq!(s.execute_ddl(ddl).unwrap(), "created property graph g");
         assert_eq!(s.execute_ddl(ddl).unwrap_err().to_string(), "property graph g already exists");
-        assert_eq!(s.execute_ddl("CREATE PROPERTY GRAPH IF NOT EXISTS g VERTEX TABLES (person)").unwrap(), "property graph g already exists");
+        assert_eq!(
+            s.execute_ddl("CREATE PROPERTY GRAPH IF NOT EXISTS g VERTEX TABLES (person)").unwrap(),
+            "property graph g already exists"
+        );
         s.execute_ddl("CREATE OR REPLACE PROPERTY GRAPH g VERTEX TABLES (person)").unwrap();
         assert_eq!(s.drop_graph("G", false).unwrap(), "dropped property graph G");
         assert_eq!(s.drop_graph("g", false).unwrap_err().to_string(), "property graph g does not exist");

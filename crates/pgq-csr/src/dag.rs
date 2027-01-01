@@ -53,16 +53,9 @@ impl<'a> Searcher<'a> {
     /// target's `kl`-th length level (state `(target, min)`) is complete.
     pub(crate) fn build_len_dag(&mut self, s: u32, kl: u32, min: u32, max: u32, target: Option<u32>) -> LenDag {
         let g = self.g;
-        let mut d = LenDag {
-            tv: vec![s],
-            tc: vec![0],
-            tlen: vec![0],
-            pred_off: Vec::new(),
-            pred: Vec::new(),
-            min,
-        };
+        let mut d = LenDag { tv: vec![s], tc: vec![0], tlen: vec![0], pred_off: Vec::new(), pred: Vec::new(), min };
         let mut flat: Vec<(u32, u32, u32)> = Vec::new(); // (child, parent, ordinal)
-        // state -> (count, last_level, last_idx)
+                                                         // state -> (count, last_level, last_idx)
         self.ws_reset(min);
         self.ws_set(s, 0, (1, 0, 0));
         let target_done = |this: &Self, upto: u32| -> bool {
@@ -150,10 +143,7 @@ pub(crate) struct ChainIter {
 
 impl ChainIter {
     pub fn new(x: u32) -> Self {
-        ChainIter {
-            stack: vec![(x, 0)],
-            started: false,
-        }
+        ChainIter { stack: vec![(x, 0)], started: false }
     }
 
     /// Next chain as (dense vertices, edge ordinals), forward order.
@@ -262,13 +252,7 @@ impl<'a> Searcher<'a> {
     /// [`crate::UNBOUNDED`]). Lazy; use `.take(n)` to limit, `.total()` for the count without enumerating.
     pub fn all_shortest_walks(&mut self, a: i64, b: i64, min: u32, max: u32) -> AllShortest<'a> {
         let g = self.g;
-        let empty = |dag| AllShortest {
-            g,
-            dag,
-            target: None,
-            count: 0,
-            it: None,
-        };
+        let empty = |dag| AllShortest { g, dag, target: None, count: 0, it: None };
         let (Some(s), Some(t)) = (g.dense(a), g.dense(b)) else {
             return empty(LenDag::empty());
         };
@@ -281,13 +265,7 @@ impl<'a> Searcher<'a> {
             None => empty(dag),
             Some(x) => {
                 let count = dag.counts()[x as usize];
-                AllShortest {
-                    g,
-                    dag,
-                    target: Some(x),
-                    count,
-                    it: Some(ChainIter::new(x)),
-                }
+                AllShortest { g, dag, target: Some(x), count, it: Some(ChainIter::new(x)) }
             }
         }
     }
@@ -296,36 +274,17 @@ impl<'a> Searcher<'a> {
     pub fn all_shortest_walks_from(&mut self, a: i64, min: u32, max: u32) -> AllShortestFrom<'a> {
         let g = self.g;
         let Some(s) = g.dense(a).filter(|_| min <= max) else {
-            return AllShortestFrom {
-                g,
-                dag: LenDag::empty(),
-                dests: vec![],
-                pos: 0,
-                it: None,
-            };
+            return AllShortestFrom { g, dag: LenDag::empty(), dests: vec![], pos: 0, it: None };
         };
         let dag = self.build_len_dag(s, 1, min, max, None);
         let dests = dag.dest_triples().collect();
-        AllShortestFrom {
-            g,
-            dag,
-            dests,
-            pos: 0,
-            it: None,
-        }
+        AllShortestFrom { g, dag, dests, pos: 0, it: None }
     }
 }
 
 impl LenDag {
     pub(crate) fn empty() -> LenDag {
-        LenDag {
-            tv: vec![],
-            tc: vec![],
-            tlen: vec![],
-            pred_off: vec![0],
-            pred: vec![],
-            min: 0,
-        }
+        LenDag { tv: vec![], tc: vec![], tlen: vec![], pred_off: vec![0], pred: vec![], min: 0 }
     }
 }
 

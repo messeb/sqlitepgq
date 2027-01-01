@@ -234,8 +234,8 @@ fn prev_allows_label(out: &[Tok]) -> bool {
 
 fn is_expr_keyword(s: &str) -> bool {
     const KWS: &[&str] = &[
-        "and", "or", "not", "where", "when", "then", "else", "is", "in", "like", "between", "select", "on",
-        "case", "glob", "match", "regexp",
+        "and", "or", "not", "where", "when", "then", "else", "is", "in", "like", "between", "select", "on", "case",
+        "glob", "match", "regexp",
     ];
     KWS.iter().any(|k| k.eq_ignore_ascii_case(s))
 }

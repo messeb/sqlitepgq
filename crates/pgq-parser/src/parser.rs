@@ -540,7 +540,9 @@ impl<'a> Parser<'a> {
             && !(self.at_punct_n(1, ":") || self.at_punct_n(1, "]") || self.at_punct_n(1, ")"))
             && !self.peek_at(1).is_some_and(|t| t.is_kw("IS") || t.is_kw("WHERE"));
         if !cost_clause
-            && self.peek().is_some_and(|t| t.is_ident() && !(t.kind == TokKind::Ident && (t.is_kw("IS") || t.is_kw("WHERE"))))
+            && self
+                .peek()
+                .is_some_and(|t| t.is_ident() && !(t.kind == TokKind::Ident && (t.is_kw("IS") || t.is_kw("WHERE"))))
         {
             Ok(Some(self.ident("variable")?))
         } else {

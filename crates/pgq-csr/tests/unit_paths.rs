@@ -86,11 +86,8 @@ fn trail_acyclic_simple() {
 #[test]
 fn acyclic_enumeration_exact() {
     let g = g();
-    let mut v: Vec<Vec<i64>> = g
-        .enumerate_paths(1, &PathQuery::new(PathMode::Acyclic))
-        .unwrap()
-        .map(|(v, _)| v)
-        .collect();
+    let mut v: Vec<Vec<i64>> =
+        g.enumerate_paths(1, &PathQuery::new(PathMode::Acyclic)).unwrap().map(|(v, _)| v).collect();
     v.sort();
     let want: Vec<Vec<i64>> =
         vec![vec![1], vec![1, 2], vec![1, 2, 3], vec![1, 2, 3, 4], vec![1, 2, 4], vec![1, 3], vec![1, 3, 4]];
@@ -105,7 +102,9 @@ fn limits_and_unsupported() {
     let e = g.paths(1, &spec(PathMode::Walk, Selector::All, 0, UNBOUNDED));
     assert!(matches!(e, Err(PathError::Unsupported(_))));
     // walk K selectors terminate when unbounded
-    let r = g.paths(1, &PathSpec { target: Some(4), ..spec(PathMode::Walk, Selector::ShortestK(3), 0, UNBOUNDED) }).unwrap();
+    let r = g
+        .paths(1, &PathSpec { target: Some(4), ..spec(PathMode::Walk, Selector::ShortestK(3), 0, UNBOUNDED) })
+        .unwrap();
     let lens: Vec<u32> = r.iter().map(|r| r.len).collect();
     assert_eq!(lens.len(), 3);
     assert_eq!(lens.iter().min(), Some(&2));
@@ -122,7 +121,11 @@ fn limits_and_unsupported() {
 fn cheapest_selectors() {
     let g = g();
     let w = vec![1.0, 5.0, 1.0, 1.0, 1.0, 1.0];
-    let s = PathSpec { weights: Some(&w), target: Some(4), ..spec(PathMode::Acyclic, Selector::CheapestK(3), 0, UNBOUNDED) };
+    let s = PathSpec {
+        weights: Some(&w),
+        target: Some(4),
+        ..spec(PathMode::Acyclic, Selector::CheapestK(3), 0, UNBOUNDED)
+    };
     let r = g.paths(1, &s).unwrap();
     let c: Vec<f64> = r.iter().map(|r| r.cost).collect();
     let mut c2 = c.clone();

@@ -85,16 +85,13 @@ fn brute(g: &G, start: i64, max: u32, mode: PathMode, keys: Option<&[u32]>) -> V
 }
 
 fn graph_strategy() -> impl Strategy<Value = G> {
-    (
-        prop::collection::vec((0i64..6, 0i64..6), 0..11),
-        any::<bool>(),
-        prop::collection::vec(0u8..4, 11),
-    )
-        .prop_map(|(e, u, w)| {
+    (prop::collection::vec((0i64..6, 0i64..6), 0..11), any::<bool>(), prop::collection::vec(0u8..4, 11)).prop_map(
+        |(e, u, w)| {
             let e: Vec<(i64, i64)> = e.into_iter().map(|(a, b)| (a * 3, b * 3)).collect();
             let weights = (0..e.len()).map(|i| w[i] as f64).collect();
             G { edges: e, weights, undirected: u }
-        })
+        },
+    )
 }
 
 fn mode_strategy() -> impl Strategy<Value = PathMode> {
@@ -117,7 +114,9 @@ fn selector_strategy() -> impl Strategy<Value = Selector> {
 }
 
 fn check_spec(g: &G, start: i64, spec: &PathSpec<'_>, rows: &[PathRow]) -> Result<(), TestCaseError> {
-    if let Selector::AnyK(0) | Selector::ShortestK(0) | Selector::ShortestKGroups(0) | Selector::CheapestK(0) = spec.selector {
+    if let Selector::AnyK(0) | Selector::ShortestK(0) | Selector::ShortestKGroups(0) | Selector::CheapestK(0) =
+        spec.selector
+    {
         prop_assert!(rows.is_empty());
         return Ok(());
     }
@@ -161,7 +160,10 @@ fn check_spec(g: &G, start: i64, spec: &PathSpec<'_>, rows: &[PathRow]) -> Resul
             prop_assert_eq!(got.len(), by.len());
         }
         Selector::AllShortest | Selector::ShortestKGroups(_) => {
-            let k = match spec.selector { Selector::ShortestKGroups(k) => k as usize, _ => 1 };
+            let k = match spec.selector {
+                Selector::ShortestKGroups(k) => k as usize,
+                _ => 1,
+            };
             let mut want = vec![];
             for c in by.values() {
                 let lens: BTreeSet<usize> = c.iter().map(|p| p.1.len()).collect();
@@ -185,7 +187,8 @@ fn check_spec(g: &G, start: i64, spec: &PathSpec<'_>, rows: &[PathRow]) -> Resul
                 let mut keys: Vec<(u64, usize)> = c.iter().map(|p| (cost(&p.1) as u64, p.1.len())).collect();
                 keys.sort();
                 let gr: Vec<(u64, usize)> = {
-                    let mut v: Vec<_> = got.get(d).map_or(vec![], |v| v.iter().map(|r| (r.cost as u64, r.edges.len())).collect());
+                    let mut v: Vec<_> =
+                        got.get(d).map_or(vec![], |v| v.iter().map(|r| (r.cost as u64, r.edges.len())).collect());
                     v.sort();
                     v
                 };

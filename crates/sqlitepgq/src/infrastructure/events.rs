@@ -16,7 +16,9 @@ impl EventSubscriber for ConnStateInvalidator {
     fn on_event(&self, e: &DomainEvent) {
         let st = &self.0;
         match e {
-            DomainEvent::GraphCreated { graph } | DomainEvent::GraphReplaced { graph } | DomainEvent::GraphDropped { graph } => {
+            DomainEvent::GraphCreated { graph }
+            | DomainEvent::GraphReplaced { graph }
+            | DomainEvent::GraphDropped { graph } => {
                 st.invalidate(Some(graph.as_str()));
                 st.csr.lock().unwrap_or_else(|p| p.into_inner()).clear();
             }

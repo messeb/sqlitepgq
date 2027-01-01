@@ -102,7 +102,13 @@ pub(crate) fn edge_cost_expr(
 }
 
 /// Distinctness conditions that a path mode imposes on the fixed elements of a pattern.
-pub(crate) fn mode_conditions(b: &Binder, combo: &Combo, nkeys: &[String], ekeys: &[usize], mode: &PathMode) -> Vec<String> {
+pub(crate) fn mode_conditions(
+    b: &Binder,
+    combo: &Combo,
+    nkeys: &[String],
+    ekeys: &[usize],
+    mode: &PathMode,
+) -> Vec<String> {
     let mut out = Vec::new();
     match mode {
         PathMode::Walk => {}
@@ -332,10 +338,13 @@ fn render_combo_with(
     let vt = |k: &str| &g.vertices[combo.vt[k].table];
 
     // vertices that are only reachable through an optional edge are joined there
-    let optional_right: BTreeSet<String> =
-        b.edges.iter().filter(|o| o.optional).map(|o| o.right.clone()).collect();
+    let optional_right: BTreeSet<String> = b.edges.iter().filter(|o| o.optional).map(|o| o.right.clone()).collect();
 
-    let bind_vertex = |k: &str, from: &mut Vec<String>, wh: &mut Vec<String>, bound: &mut BTreeSet<String>| -> Result<(), PlanError> {
+    let bind_vertex = |k: &str,
+                       from: &mut Vec<String>,
+                       wh: &mut Vec<String>,
+                       bound: &mut BTreeSet<String>|
+     -> Result<(), PlanError> {
         if bound.contains(k) {
             return Ok(());
         }
@@ -479,16 +488,20 @@ fn render_combo_with(
                             c.edges[ei] = EdgeChoice::Quant { tables: vec![ei2] };
                             c
                         };
-                        let esc = Scope { b, combo: &sub_combo, only: Some(&occ.var), paths: false, qalias: &qalias, keyspace };
+                        let esc = Scope {
+                            b,
+                            combo: &sub_combo,
+                            only: Some(&occ.var),
+                            paths: false,
+                            qalias: &qalias,
+                            keyspace,
+                        };
                         let mut conds = vec![format!("{src_id} IS NOT NULL"), format!("{dst_id} IS NOT NULL")];
                         for f in &ev.filters {
                             conds.push(esc.render(f)?);
                         }
-                        let base = format!(
-                            "FROM {} AS {ea}{joins} WHERE {}",
-                            qtable(&e.schema, &e.table),
-                            join_and(&conds)
-                        );
+                        let base =
+                            format!("FROM {} AS {ea}{joins} WHERE {}", qtable(&e.schema, &e.table), join_and(&conds));
                         let eid = if ke > 1 { format!("({ea}.rowid * {ke} + {j})") } else { format!("{ea}.rowid") };
                         let wcol = if need_cost {
                             format!(", pgq_check_cost({}) AS w", edge_cost_expr(b, combo, ei, ei2, ea, &qalias)?)
@@ -516,14 +529,14 @@ fn render_combo_with(
                         // The join to the destination used to drop arriving keys without a
                         // vertex row; the CSR builder now does that against this rowid set.
                         let tv = &g.vertices[combo.vt[r].table];
-                        edge_sql.push_str(&format!("{TARGETS_MARKER}SELECT rowid FROM {}", qtable(&tv.schema, &tv.table)));
+                        edge_sql
+                            .push_str(&format!("{TARGETS_MARKER}SELECT rowid FROM {}", qtable(&tv.schema, &tv.table)));
                     }
                     let lt = combo.vt[l].table;
                     let rt = combo.vt[r].table;
                     let left_id = enc(lt, format!("{la}.rowid"));
                     if general {
-                        let need_paths =
-                            b.paths.iter().any(|(k, p)| b.full_paths.contains(k) && p.edges.contains(&ei));
+                        let need_paths = b.paths.iter().any(|(k, p)| b.full_paths.contains(k) && p.edges.contains(&ei));
                         let (sel_name, sel_k) = sel_spec(&occ.sel, &occ.mode);
                         let mode_name = match occ.mode {
                             PathMode::Walk => "walk",
@@ -557,11 +570,8 @@ fn render_combo_with(
                                 let ltab = vt(l);
                                 let seed_extra: Vec<Vec<Tok>> = single.get(l).cloned().unwrap_or_default();
                                 let seed_where = vertex_filters(&sc, l, &seed_extra)?;
-                                let (c0, c1, ccol, en_w) = if need_cost {
-                                    (", 0.0", ", r.c + e.w", ", c", ", w")
-                                } else {
-                                    ("", "", "", "")
-                                };
+                                let (c0, c1, ccol, en_w) =
+                                    if need_cost { (", 0.0", ", r.c + e.w", ", c", ", w") } else { ("", "", "", "") };
                                 let seed = format!(
                                     "SELECT {left_id} AS s, {left_id} AS n, 0 AS len, json_array({left_id}) AS vp, '[]' AS ep{c0} \
                                      FROM {} AS {} WHERE {}",
@@ -618,58 +628,62 @@ fn render_combo_with(
                             }
                         }
                     } else {
-                    let need_paths = b.paths.iter().any(|(k, p)| b.full_paths.contains(k) && p.edges.contains(&ei));
-                    match quant_kind {
-                        QuantKind::Csr => {
-                            uses_csr = true;
-                            from.push(format!(
-                                "pgq_bfs({}, {left_id}, {}, {}, {}, {k}) AS {qa}",
-                                qs(&edge_sql),
-                                q.min,
-                                q.max.map(|m| m as i64).unwrap_or(-1),
-                                need_paths as i32
-                            ));
-                        }
-                        QuantKind::Cte => {
-                            uses_cte = true;
-                            let lv = &b.vars[l];
-                            let ltab = vt(l);
-                            let seed_extra: Vec<Vec<Tok>> = single.get(l).cloned().unwrap_or_default();
-                            let seed_where = vertex_filters(&sc, l, &seed_extra)?;
-                            let seed = format!(
-                                "SELECT {left_id} AS s, {left_id} AS n, 0 AS len{} FROM {} AS {} WHERE {}",
-                                if need_paths { format!(", json_array({left_id}) AS vp, '[]' AS ep") } else { String::new() },
-                                qtable(&ltab.schema, &ltab.table),
-                                lv.alias,
-                                join_and(&seed_where)
-                            );
-                            let en = qi(&format!("_q{}_e", &qa[3..qa.len() - 1]));
-                            let rn = qi(&format!("_q{}_r", &qa[3..qa.len() - 1]));
-                            let sub = if !need_paths {
-                                // Walk semantics without paths: dedupe on (s, n, len). Unbounded
-                                // searches are capped at lo + |nodes touched by edges|, which
-                                // bounds every shortest walk of length >= lo.
-                                let hi = match q.max {
-                                    Some(h) => h.to_string(),
-                                    None => format!(
-                                        "{} + (SELECT count(*) FROM (SELECT f FROM {en} UNION SELECT t FROM {en}))",
-                                        q.min
-                                    ),
-                                };
-                                format!(
+                        let need_paths = b.paths.iter().any(|(k, p)| b.full_paths.contains(k) && p.edges.contains(&ei));
+                        match quant_kind {
+                            QuantKind::Csr => {
+                                uses_csr = true;
+                                from.push(format!(
+                                    "pgq_bfs({}, {left_id}, {}, {}, {}, {k}) AS {qa}",
+                                    qs(&edge_sql),
+                                    q.min,
+                                    q.max.map(|m| m as i64).unwrap_or(-1),
+                                    need_paths as i32
+                                ));
+                            }
+                            QuantKind::Cte => {
+                                uses_cte = true;
+                                let lv = &b.vars[l];
+                                let ltab = vt(l);
+                                let seed_extra: Vec<Vec<Tok>> = single.get(l).cloned().unwrap_or_default();
+                                let seed_where = vertex_filters(&sc, l, &seed_extra)?;
+                                let seed = format!(
+                                    "SELECT {left_id} AS s, {left_id} AS n, 0 AS len{} FROM {} AS {} WHERE {}",
+                                    if need_paths {
+                                        format!(", json_array({left_id}) AS vp, '[]' AS ep")
+                                    } else {
+                                        String::new()
+                                    },
+                                    qtable(&ltab.schema, &ltab.table),
+                                    lv.alias,
+                                    join_and(&seed_where)
+                                );
+                                let en = qi(&format!("_q{}_e", &qa[3..qa.len() - 1]));
+                                let rn = qi(&format!("_q{}_r", &qa[3..qa.len() - 1]));
+                                let sub = if !need_paths {
+                                    // Walk semantics without paths: dedupe on (s, n, len). Unbounded
+                                    // searches are capped at lo + |nodes touched by edges|, which
+                                    // bounds every shortest walk of length >= lo.
+                                    let hi = match q.max {
+                                        Some(h) => h.to_string(),
+                                        None => format!(
+                                            "{} + (SELECT count(*) FROM (SELECT f FROM {en} UNION SELECT t FROM {en}))",
+                                            q.min
+                                        ),
+                                    };
+                                    format!(
                                     "(WITH RECURSIVE {en}(f, t, eid) AS ({edge_sql}), \
                                      {rn}(s, n, len) AS ({seed} \
                                      UNION SELECT r.s, e.t, r.len + 1 FROM {rn} AS r JOIN {en} AS e ON e.f = r.n WHERE r.len < {hi}) \
                                      SELECT s, n AS d, MIN(len) AS len, NULL AS vertices, NULL AS edges FROM {rn} WHERE len >= {lo} GROUP BY s, n) AS {qa}",
                                     lo = q.min
                                 )
-                            } else {
-                                let lo = q.min;
-                                let hi_cond = match q.max {
-                                    Some(h) => format!("r.len < {h} AND "),
-                                    None => String::new(),
-                                };
-                                format!(
+                                } else {
+                                    let lo = q.min;
+                                    let hi_cond = match q.max {
+                                        Some(h) => format!("r.len < {h} AND "),
+                                        None => String::new(),
+                                    };
+                                    format!(
                                     "(WITH RECURSIVE {en}(f, t, eid) AS ({edge_sql}), \
                                      {rn}(s, n, len, vp, ep) AS ({seed} \
                                      UNION ALL SELECT r.s, e.t, r.len + 1, json_insert(r.vp, '$[#]', e.t), json_insert(r.ep, '$[#]', e.eid) \
@@ -677,11 +691,11 @@ fn render_combo_with(
                                      WHERE {hi_cond}(r.len + 1 <= {lo} OR NOT EXISTS (SELECT 1 FROM json_each(r.vp) AS j WHERE j.key >= {lo} AND j.value = e.t))) \
                                      SELECT s, n AS d, MIN(len) AS len, pgq_path_tail(vp, {k}) AS vertices, ep AS edges FROM {rn} WHERE len >= {lo} GROUP BY s, n) AS {qa}"
                                 )
-                            };
-                            from.push(sub);
-                            wh.push(format!("{qa}.s = {left_id}"));
+                                };
+                                from.push(sub);
+                                wh.push(format!("{qa}.s = {left_id}"));
+                            }
                         }
-                    }
                     }
                     // join the right endpoint (unless it stays in key space)
                     if key_only {

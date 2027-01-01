@@ -149,10 +149,7 @@ impl<'a> Searcher<'a> {
     /// kept in the searcher and reset in O(1) between calls.
     pub fn shortest_walks(&mut self, start: i64, min: u32, max: u32) -> Vec<(i64, u32)> {
         let g = self.g;
-        self.walk(start, min, max, None)
-            .into_iter()
-            .map(|(v, d)| (g.ids[v as usize], d))
-            .collect()
+        self.walk(start, min, max, None).into_iter().map(|(v, d)| (g.ids[v as usize], d)).collect()
     }
 
     /// Like [`Searcher::shortest_walks`], plus one witness walk per vertex:
@@ -177,13 +174,7 @@ impl<'a> Searcher<'a> {
     /// One shortest walk `start -> end` with length in `min..=max`
     /// (see [`Searcher::shortest_walks`]): vertex list and input-edge ordinals.
     /// Stops as soon as `end` is reached.
-    pub fn shortest_walk_path(
-        &mut self,
-        start: i64,
-        end: i64,
-        min: u32,
-        max: u32,
-    ) -> Option<(Vec<i64>, Vec<usize>)> {
+    pub fn shortest_walk_path(&mut self, start: i64, end: i64, min: u32, max: u32) -> Option<(Vec<i64>, Vec<usize>)> {
         let t = self.g.dense(end)?;
         let hits = self.walk(start, min, max, Some(t));
         if hits.last().map(|h| h.0) != Some(t) {

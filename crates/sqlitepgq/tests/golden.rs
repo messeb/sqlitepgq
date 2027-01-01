@@ -195,7 +195,9 @@ fn unknown_label_fails() {
 
 #[test]
 fn to_sql_returns_sql() {
-    if let Some(v) = run("SELECT pgq_to_sql('g', 'MATCH (a:Person)-[k:Knows]->(b:Person) COLUMNS (a.id)') LIKE 'SELECT%';") {
+    if let Some(v) =
+        run("SELECT pgq_to_sql('g', 'MATCH (a:Person)-[k:Knows]->(b:Person) COLUMNS (a.id)') LIKE 'SELECT%';")
+    {
         assert_eq!(v.trim(), "1");
     }
 }
@@ -209,92 +211,174 @@ fn describe_graph_json() {
 
 // ---------------------------------------------------------------- fixed patterns
 
-golden!(vertex_scan, "MATCH (p:Person) WHERE p.age >= 50 COLUMNS (p.name)", r#"{"name":"c"}
+golden!(
+    vertex_scan,
+    "MATCH (p:Person) WHERE p.age >= 50 COLUMNS (p.name)",
+    r#"{"name":"c"}
 {"name":"d"}
-{"name":"e"}"#);
+{"name":"e"}"#
+);
 
-golden!(one_hop, "MATCH (a:Person)-[k:Knows]->(b:Person) COLUMNS (a.name AS a, b.name AS b)", r#"{"a":"a","b":"b"}
+golden!(
+    one_hop,
+    "MATCH (a:Person)-[k:Knows]->(b:Person) COLUMNS (a.name AS a, b.name AS b)",
+    r#"{"a":"a","b":"b"}
 {"a":"b","b":"c"}
 {"a":"c","b":"a"}
-{"a":"c","b":"d"}"#);
+{"a":"c","b":"d"}"#
+);
 
 golden!(one_hop_left, "MATCH (a:Person WHERE a.name = 'a')<-[k:Knows]-(b:Person) COLUMNS (b.name)", r#"{"name":"c"}"#);
 
-golden!(one_hop_undirected, "MATCH (a:Person WHERE a.name = 'a')-[k:Knows]-(b:Person) COLUMNS (b.name)", r#"{"name":"b"}
-{"name":"c"}"#);
+golden!(
+    one_hop_undirected,
+    "MATCH (a:Person WHERE a.name = 'a')-[k:Knows]-(b:Person) COLUMNS (b.name)",
+    r#"{"name":"b"}
+{"name":"c"}"#
+);
 
-golden!(edge_props, "MATCH (a:Person)-[k:Knows WHERE k.w > 2]->(b:Person) COLUMNS (a.name AS a, k.w, b.name AS b)", r#"{"a":"c","w":3,"b":"a"}
-{"a":"c","w":4,"b":"d"}"#);
+golden!(
+    edge_props,
+    "MATCH (a:Person)-[k:Knows WHERE k.w > 2]->(b:Person) COLUMNS (a.name AS a, k.w, b.name AS b)",
+    r#"{"a":"c","w":3,"b":"a"}
+{"a":"c","w":4,"b":"d"}"#
+);
 
-golden!(two_hop, "MATCH (a:Person)-[:Knows]->(m:Person)-[:Knows]->(b:Person) WHERE a.name = 'a' COLUMNS (m.name AS m, b.name AS b)", r#"{"m":"b","b":"c"}"#);
+golden!(
+    two_hop,
+    "MATCH (a:Person)-[:Knows]->(m:Person)-[:Knows]->(b:Person) WHERE a.name = 'a' COLUMNS (m.name AS m, b.name AS b)",
+    r#"{"m":"b","b":"c"}"#
+);
 
 golden!(triangle, "MATCH (a:Person)-[:Knows]->(b:Person)-[:Knows]->(c:Person)-[:Knows]->(a) WHERE a.id = 1 COLUMNS (b.name AS b, c.name AS c)", r#"{"b":"b","c":"c"}"#);
 
-golden!(cross_table, "MATCH (p:Person)-[:LivesIn]->(c:City) COLUMNS (p.name AS p, c.name AS c)", r#"{"p":"a","c":"X"}
+golden!(
+    cross_table,
+    "MATCH (p:Person)-[:LivesIn]->(c:City) COLUMNS (p.name AS p, c.name AS c)",
+    r#"{"p":"a","c":"X"}
 {"p":"b","c":"X"}
-{"p":"d","c":"Y"}"#);
+{"p":"d","c":"Y"}"#
+);
 
-golden!(label_disjunction, "MATCH (a:Person WHERE a.id = 1)-[e:Knows|LivesIn]->(b:Person|City) COLUMNS (b.name)", r#"{"name":"X"}
-{"name":"b"}"#);
+golden!(
+    label_disjunction,
+    "MATCH (a:Person WHERE a.id = 1)-[e:Knows|LivesIn]->(b:Person|City) COLUMNS (b.name)",
+    r#"{"name":"X"}
+{"name":"b"}"#
+);
 
-golden!(anonymous_vertex_inferred, "MATCH (a:Person WHERE a.id = 4)-[:LivesIn]->(c) COLUMNS (c.name)", r#"{"name":"Y"}"#);
+golden!(
+    anonymous_vertex_inferred,
+    "MATCH (a:Person WHERE a.id = 4)-[:LivesIn]->(c) COLUMNS (c.name)",
+    r#"{"name":"Y"}"#
+);
 
-golden!(optional_edge, "MATCH (p:Person)-[:LivesIn]->?(c:City) COLUMNS (p.name AS p, c.name AS c)", r#"{"p":"a","c":"X"}
+golden!(
+    optional_edge,
+    "MATCH (p:Person)-[:LivesIn]->?(c:City) COLUMNS (p.name AS p, c.name AS c)",
+    r#"{"p":"a","c":"X"}
 {"p":"b","c":"X"}
 {"p":"c","c":null}
 {"p":"d","c":"Y"}
-{"p":"e","c":null}"#);
+{"p":"e","c":null}"#
+);
 
-golden!(column_expression, "MATCH (p:Person WHERE p.id = 2) COLUMNS (p.age * 2 AS twice, upper(p.name) AS n)", r#"{"twice":80,"n":"B"}"#);
+golden!(
+    column_expression,
+    "MATCH (p:Person WHERE p.id = 2) COLUMNS (p.age * 2 AS twice, upper(p.name) AS n)",
+    r#"{"twice":80,"n":"B"}"#
+);
 
 golden!(default_columns, "MATCH (p:Person WHERE p.id = 5)", r#"{"id":5,"name":"e","age":70}"#);
 
-golden!(element_id_vertex, "MATCH (p:Person WHERE p.id = 3) COLUMNS (element_id(p) AS e)", r#"{"e":{"label":"Person","rowid":3}}"#);
+golden!(
+    element_id_vertex,
+    "MATCH (p:Person WHERE p.id = 3) COLUMNS (element_id(p) AS e)",
+    r#"{"e":{"label":"Person","rowid":3}}"#
+);
 
 // ---------------------------------------------------------------- quantifiers
 
 golden_both!(exact_two, "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{2}(b:Person) COLUMNS (b.name)", r#"{"name":"c"}"#);
 
-golden_both!(range_1_3, "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{1,3}(b:Person) COLUMNS (b.name)", r#"{"name":"a"}
+golden_both!(
+    range_1_3,
+    "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{1,3}(b:Person) COLUMNS (b.name)",
+    r#"{"name":"a"}
 {"name":"b"}
 {"name":"c"}
-{"name":"d"}"#);
+{"name":"d"}"#
+);
 
-golden_both!(star_includes_self, "MATCH (a:Person WHERE a.id = 5)-[:Knows]->*(b:Person) COLUMNS (b.name)", r#"{"name":"e"}"#);
+golden_both!(
+    star_includes_self,
+    "MATCH (a:Person WHERE a.id = 5)-[:Knows]->*(b:Person) COLUMNS (b.name)",
+    r#"{"name":"e"}"#
+);
 
-golden_both!(plus_unbounded, "MATCH (a:Person WHERE a.id = 4)<-[:Knows]-+(b:Person) COLUMNS (b.name)", r#"{"name":"a"}
+golden_both!(
+    plus_unbounded,
+    "MATCH (a:Person WHERE a.id = 4)<-[:Knows]-+(b:Person) COLUMNS (b.name)",
+    r#"{"name":"a"}
 {"name":"b"}
-{"name":"c"}"#);
+{"name":"c"}"#
+);
 
-golden_both!(shortest_len, "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->+(b:Person) COLUMNS (b.name, path_length(p) AS len)", r#"{"name":"a","len":3}
+golden_both!(
+    shortest_len,
+    "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->+(b:Person) COLUMNS (b.name, path_length(p) AS len)",
+    r#"{"name":"a","len":3}
 {"name":"b","len":1}
 {"name":"c","len":2}
-{"name":"d","len":3}"#);
+{"name":"d","len":3}"#
+);
 
 golden_both!(shortest_vertices, "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->+(b:Person WHERE b.id = 4) COLUMNS (vertices(p) AS v, path_length(p) AS len)", r#"{"v":[1,2,3,4],"len":3}"#);
 
-golden_both!(shortest_edges, "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->+(b:Person WHERE b.id = 4) COLUMNS (edges(p) AS e)", r#"{"e":[1,2,4]}"#);
+golden_both!(
+    shortest_edges,
+    "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->+(b:Person WHERE b.id = 4) COLUMNS (edges(p) AS e)",
+    r#"{"e":[1,2,4]}"#
+);
 
 golden_both!(shortest_min_bound, "MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[:Knows]->{2,3}(b:Person) COLUMNS (b.name, path_length(p) AS len)", r#"{"name":"a","len":3}
 {"name":"c","len":2}
 {"name":"d","len":3}"#);
 
-golden_both!(zero_zero, "MATCH (a:Person WHERE a.id = 2)-[:Knows]->{0,0}(b:Person) COLUMNS (b.name)", r#"{"name":"b"}"#);
+golden_both!(
+    zero_zero,
+    "MATCH (a:Person WHERE a.id = 2)-[:Knows]->{0,0}(b:Person) COLUMNS (b.name)",
+    r#"{"name":"b"}"#
+);
 
-golden_both!(quantified_undirected, "MATCH (a:Person WHERE a.id = 4)-[:Knows]-{1,2}(b:Person) COLUMNS (b.name)", r#"{"name":"a"}
+golden_both!(
+    quantified_undirected,
+    "MATCH (a:Person WHERE a.id = 4)-[:Knows]-{1,2}(b:Person) COLUMNS (b.name)",
+    r#"{"name":"a"}
 {"name":"b"}
 {"name":"c"}
-{"name":"d"}"#);
+{"name":"d"}"#
+);
 
-golden_both!(quantified_edge_filter, "MATCH (a:Person WHERE a.id = 1)-[k:Knows WHERE k.w < 4]->+(b:Person) COLUMNS (b.name)", r#"{"name":"a"}
+golden_both!(
+    quantified_edge_filter,
+    "MATCH (a:Person WHERE a.id = 1)-[k:Knows WHERE k.w < 4]->+(b:Person) COLUMNS (b.name)",
+    r#"{"name":"a"}
 {"name":"b"}
-{"name":"c"}"#);
+{"name":"c"}"#
+);
 
-golden_both!(quantified_then_fixed, "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{1,2}(b:Person)-[:LivesIn]->(c:City) COLUMNS (b.name AS b, c.name AS c)", r#"{"b":"b","c":"X"}"#);
+golden_both!(
+    quantified_then_fixed,
+    "MATCH (a:Person WHERE a.id = 1)-[:Knows]->{1,2}(b:Person)-[:LivesIn]->(c:City) COLUMNS (b.name AS b, c.name AS c)",
+    r#"{"b":"b","c":"X"}"#
+);
 
 #[test]
 fn pgq_bfs_direct() {
-    if let Some(v) = run("SELECT d, len, vertices, edges FROM pgq_bfs('SELECT src, dst, rowid FROM knows', 1, 1, -1, 1, 1) ORDER BY d;") {
+    if let Some(v) = run(
+        "SELECT d, len, vertices, edges FROM pgq_bfs('SELECT src, dst, rowid FROM knows', 1, 1, -1, 1, 1) ORDER BY d;",
+    ) {
         assert_eq!(v.trim(), "1|3|[2,3,1]|[1,2,3]\n2|1|[2]|[1]\n3|2|[2,3]|[1,2]\n4|3|[2,3,4]|[1,2,4]");
     }
 }

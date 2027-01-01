@@ -49,7 +49,12 @@ use std::sync::Arc;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Plan a query against a graph stored in the catalog (uncached).
-pub fn plan_query_with(conn: &Connection, graph: Option<&str>, query: &str, opts: &Options) -> std::result::Result<pgq_planner::Plan, String> {
+pub fn plan_query_with(
+    conn: &Connection,
+    graph: Option<&str>,
+    query: &str,
+    opts: &Options,
+) -> std::result::Result<pgq_planner::Plan, String> {
     application::plan_query(&SqliteGraphCatalogRepository::new(conn), graph, query, opts).map_err(String::from)
 }
 

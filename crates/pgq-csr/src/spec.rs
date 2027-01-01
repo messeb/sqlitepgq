@@ -110,13 +110,7 @@ impl Out<'_> {
             return Err(PathError::LimitExceeded(self.limit));
         }
         let cost = self.cost(&edges);
-        self.rows.push(PathRow {
-            dst: *verts.last().unwrap(),
-            len: edges.len() as u32,
-            cost,
-            verts,
-            edges,
-        });
+        self.rows.push(PathRow { dst: *verts.last().unwrap(), len: edges.len() as u32, cost, verts, edges });
         Ok(())
     }
 }
@@ -129,16 +123,9 @@ impl<'a> Searcher<'a> {
     /// Evaluate a path pattern from `start`. Rows may come in any order.
     pub fn paths(&mut self, start: i64, spec: &PathSpec<'_>) -> Result<Vec<PathRow>, PathError> {
         let g = self.g;
-        let mut out = Out {
-            g,
-            rows: Vec::new(),
-            limit: spec.limit,
-            weights: spec.weights,
-        };
+        let mut out = Out { g, rows: Vec::new(), limit: spec.limit, weights: spec.weights };
         if spec.mode == PathMode::Walk && spec.selector == Selector::All && spec.max == UNBOUNDED {
-            return Err(PathError::Unsupported(
-                "WALK with ALL paths and no upper length bound is infinite".into(),
-            ));
+            return Err(PathError::Unsupported("WALK with ALL paths and no upper length bound is infinite".into()));
         }
         let Some(s) = g.dense(start) else {
             return Ok(out.rows);
@@ -160,23 +147,15 @@ impl<'a> Searcher<'a> {
         };
         if let Some(w) = spec.weights {
             if w.len() != g.n_input {
-                return Err(PathError::Unsupported(format!(
-                    "expected {} weights, got {}",
-                    g.n_input,
-                    w.len()
-                )));
+                return Err(PathError::Unsupported(format!("expected {} weights, got {}", g.n_input, w.len())));
             }
         }
         match spec.mode {
             PathMode::Walk => self.walk_paths(s, target, spec, &mut out)?,
             mode => {
-                let fast = spec.min <= 1
-                    && (is_shortest_type(spec.selector) || spec.selector == Selector::AnyCheapest);
+                let fast = spec.min <= 1 && (is_shortest_type(spec.selector) || spec.selector == Selector::AnyCheapest);
                 if fast {
-                    let walk_spec = PathSpec {
-                        mode: PathMode::Walk,
-                        ..spec.clone()
-                    };
+                    let walk_spec = PathSpec { mode: PathMode::Walk, ..spec.clone() };
                     if target != Some(s) {
                         self.walk_paths(s, target, &walk_spec, &mut out)?;
                         out.rows.retain(|r| r.dst != start || r.len == 0);
@@ -196,7 +175,13 @@ impl<'a> Searcher<'a> {
         Ok(out.rows)
     }
 
-    fn walk_paths(&mut self, s: u32, target: Option<u32>, spec: &PathSpec<'_>, out: &mut Out<'_>) -> Result<(), PathError> {
+    fn walk_paths(
+        &mut self,
+        s: u32,
+        target: Option<u32>,
+        spec: &PathSpec<'_>,
+        out: &mut Out<'_>,
+    ) -> Result<(), PathError> {
         let g = self.g;
         let (min, max) = (spec.min, spec.max);
         let start = g.ids[s as usize];
@@ -254,9 +239,7 @@ impl<'a> Searcher<'a> {
                     }
                 }
             }
-            Selector::AnyCheapest
-                if min <= 1 && max == UNBOUNDED && target.is_some_and(|t| t != s) =>
-            {
+            Selector::AnyCheapest if min <= 1 && max == UNBOUNDED && target.is_some_and(|t| t != s) => {
                 // unconstrained single pair: bidirectional Dijkstra
                 let w = spec.weights;
                 let cost = move |e: usize| w.map_or(1.0, |w| w[e]);
@@ -292,7 +275,13 @@ impl<'a> Searcher<'a> {
 
     /// All cheapest walks per destination: Dijkstra over capped product
     /// states, then enumerate tight predecessor chains backwards.
-    fn walk_all_cheapest(&mut self, s: u32, target: Option<u32>, spec: &PathSpec<'_>, out: &mut Out<'_>) -> Result<(), PathError> {
+    fn walk_all_cheapest(
+        &mut self,
+        s: u32,
+        target: Option<u32>,
+        spec: &PathSpec<'_>,
+        out: &mut Out<'_>,
+    ) -> Result<(), PathError> {
         let g = self.g;
         let (min, max) = (spec.min, spec.max);
         let w = spec.weights;
@@ -350,20 +339,21 @@ impl<'a> Searcher<'a> {
             // leading from this state to the frame below)
             type Frame = ((u32, u32), Vec<(u32, u32, usize)>, usize, usize);
             let mut stack: Vec<Frame> = Vec::new();
-            let push = |stack: &mut Vec<Frame>, st: (u32, u32), ord: usize, out: &mut Out<'_>| -> Result<(), PathError> {
-                if stack.len() > depth_guard {
-                    // only possible with zero-cost cycles: infinitely many ties
-                    return Err(PathError::LimitExceeded(out.limit));
-                }
-                stack.push((st, preds_of(st.0, st.1), 0, ord));
-                if st == (s, 0) {
-                    let verts: Vec<u32> = stack.iter().rev().map(|f| f.0 .0).collect();
-                    // edge of frame i leads to frame i-1; forward order = reversed
-                    let edges: Vec<usize> = stack.iter().skip(1).rev().map(|f| f.3).collect();
-                    out.push_dense(&verts, edges)?;
-                }
-                Ok(())
-            };
+            let push =
+                |stack: &mut Vec<Frame>, st: (u32, u32), ord: usize, out: &mut Out<'_>| -> Result<(), PathError> {
+                    if stack.len() > depth_guard {
+                        // only possible with zero-cost cycles: infinitely many ties
+                        return Err(PathError::LimitExceeded(out.limit));
+                    }
+                    stack.push((st, preds_of(st.0, st.1), 0, ord));
+                    if st == (s, 0) {
+                        let verts: Vec<u32> = stack.iter().rev().map(|f| f.0 .0).collect();
+                        // edge of frame i leads to frame i-1; forward order = reversed
+                        let edges: Vec<usize> = stack.iter().skip(1).rev().map(|f| f.3).collect();
+                        out.push_dense(&verts, edges)?;
+                    }
+                    Ok(())
+                };
             push(&mut stack, (v, c), 0, out)?;
             while let Some(top) = stack.last_mut() {
                 if top.2 < top.1.len() {
@@ -379,7 +369,13 @@ impl<'a> Searcher<'a> {
     }
 
     /// Generic selection by DFS enumeration (TRAIL / ACYCLIC / SIMPLE).
-    fn enum_select(&mut self, s: u32, target: Option<u32>, spec: &PathSpec<'_>, out: &mut Out<'_>) -> Result<(), PathError> {
+    fn enum_select(
+        &mut self,
+        s: u32,
+        target: Option<u32>,
+        spec: &PathSpec<'_>,
+        out: &mut Out<'_>,
+    ) -> Result<(), PathError> {
         let g = self.g;
         let start = g.ids[s as usize];
         let n = g.num_nodes() as u32;
@@ -411,31 +407,20 @@ impl<'a> Searcher<'a> {
         let sel = spec.selector;
         match sel {
             Selector::All => {
-                let q = PathQuery {
-                    min_len: spec.min,
-                    max_len: max_eff,
-                    ..base
-                };
+                let q = PathQuery { min_len: spec.min, max_len: max_eff, ..base };
                 let it = g.enumerate_paths(start, &q).map_err(|e| PathError::Unsupported(e.to_string()))?;
                 for (v, e) in it {
                     out.push(v, e)?;
                 }
             }
             Selector::AnyCheapest | Selector::AllCheapest | Selector::CheapestK(_) => {
-                let q = PathQuery {
-                    min_len: spec.min,
-                    max_len: max_eff,
-                    ..base
-                };
+                let q = PathQuery { min_len: spec.min, max_len: max_eff, ..base };
                 let it = g.enumerate_paths(start, &q).map_err(|e| PathError::Unsupported(e.to_string()))?;
                 let mut by_dst: FxMap<i64, Vec<Cand>> = FxMap::default();
                 for (v, e) in it {
                     charge(&mut budget)?;
                     let c = out.cost(&e);
-                    by_dst
-                        .entry(*v.last().unwrap())
-                        .or_default()
-                        .push((c, e.len() as u32, v, e));
+                    by_dst.entry(*v.last().unwrap()).or_default().push((c, e.len() as u32, v, e));
                 }
                 let mut dsts: Vec<i64> = by_dst.keys().copied().collect();
                 dsts.sort_unstable();
@@ -466,11 +451,7 @@ impl<'a> Searcher<'a> {
                 }
                 let mut st: FxMap<i64, St> = FxMap::default();
                 for len in spec.min..=max_eff {
-                    let q = PathQuery {
-                        min_len: len,
-                        max_len: len,
-                        ..base.clone()
-                    };
+                    let q = PathQuery { min_len: len, max_len: len, ..base.clone() };
                     let mut it = g.enumerate_paths(start, &q).map_err(|e| PathError::Unsupported(e.to_string()))?;
                     for (v, e) in it.by_ref() {
                         charge(&mut budget)?;

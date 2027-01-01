@@ -132,11 +132,7 @@ impl<'a> Searcher<'a> {
     }
 
     fn to_path(&self, cost: f64, verts: &[u32], edges: Vec<usize>) -> WeightedPath {
-        WeightedPath {
-            cost,
-            vertices: verts.iter().map(|&v| self.g.ids[v as usize]).collect(),
-            edges,
-        }
+        WeightedPath { cost, vertices: verts.iter().map(|&v| self.g.ids[v as usize]).collect(), edges }
     }
 
     /// Cheapest path `a -> b` by edge weight (1.0 per edge if unweighted).
@@ -157,10 +153,7 @@ impl<'a> Searcher<'a> {
             return Vec::new();
         };
         let order = self.dijkstra(s, None, max_cost, true, None, None);
-        order
-            .into_iter()
-            .map(|v| (self.g.ids[v as usize], self.fdist[v as usize]))
-            .collect()
+        order.into_iter().map(|v| (self.g.ids[v as usize], self.fdist[v as usize])).collect()
     }
 
     /// Like [`Searcher::cheapest_paths_from`] with one cheapest path per vertex.
@@ -271,10 +264,7 @@ impl<'a> Searcher<'a> {
                 let spur = pv[i];
                 let root_v = &pv[..=i];
                 let root_e = &pe[..i];
-                let root_cost: f64 = root_e
-                    .iter()
-                    .map(|&e| if weighted { g.edge_weight(e) } else { 1.0 })
-                    .sum();
+                let root_cost: f64 = root_e.iter().map(|&e| if weighted { g.edge_weight(e) } else { 1.0 }).sum();
                 let mut ban_e: HashSet<(u32, u32)> = HashSet::new();
                 for (_, av, ae) in &accepted {
                     if ae.len() > i && av[..=i] == *root_v && ae[..i] == *root_e {
@@ -295,10 +285,7 @@ impl<'a> Searcher<'a> {
                 if seen.insert(te.clone()) {
                     let cost = root_cost + self.fdist[t as usize];
                     cand.push((cost, tv, te));
-                    cand_heap.push(Item {
-                        cost,
-                        tie: (cand.len() - 1) as u32,
-                    });
+                    cand_heap.push(Item { cost, tie: (cand.len() - 1) as u32 });
                 }
             }
             let Some(Item { tie, .. }) = cand_heap.pop() else {
@@ -306,10 +293,7 @@ impl<'a> Searcher<'a> {
             };
             accepted.push(std::mem::take(&mut cand[tie as usize]));
         }
-        accepted
-            .into_iter()
-            .map(|(c, v, e)| self.to_path(c, &v, e))
-            .collect()
+        accepted.into_iter().map(|(c, v, e)| self.to_path(c, &v, e)).collect()
     }
 }
 
@@ -355,7 +339,12 @@ impl Csr {
 
 /// Bidirectional Dijkstra `s -> t` (`s != t`) over the graph and its cached
 /// transpose. Returns (cost, dense vertices, edge ordinals).
-pub(crate) fn bidi_dijkstra(g: &Csr, s: u32, t: u32, cost: &dyn Fn(usize) -> f64) -> Option<(f64, Vec<u32>, Vec<usize>)> {
+pub(crate) fn bidi_dijkstra(
+    g: &Csr,
+    s: u32,
+    t: u32,
+    cost: &dyn Fn(usize) -> f64,
+) -> Option<(f64, Vec<u32>, Vec<usize>)> {
     use crate::FxMap;
     let edge_cost = cost;
     let r = g.reversed();

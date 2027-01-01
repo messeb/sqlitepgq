@@ -22,7 +22,9 @@ pub unsafe extern "C" fn sqlite3_sqlitepgq_init(
     pz_err_msg: *mut *mut std::os::raw::c_char,
     p_api: *mut rusqlite::ffi::sqlite3_api_routines,
 ) -> std::os::raw::c_int {
-    match catch_unwind(AssertUnwindSafe(|| unsafe { Connection::extension_init2(db, pz_err_msg, p_api, extension_init) })) {
+    match catch_unwind(AssertUnwindSafe(|| unsafe {
+        Connection::extension_init2(db, pz_err_msg, p_api, extension_init)
+    })) {
         Ok(rc) => rc,
         Err(_) => rusqlite::ffi::SQLITE_ERROR,
     }

@@ -29,7 +29,10 @@ impl GraphCatalogRepository for InMemoryGraphCatalogRepository {
         gs.iter().find(|(g, _)| g.name == *name).map(|(g, _)| g.clone()).ok_or_else(|| {
             let mut existing: Vec<GraphName> = gs.iter().map(|(g, _)| g.name.clone()).collect();
             existing.sort();
-            CatalogError::GraphNotFound { name: name.to_string(), existing: existing.into_iter().map(String::from).collect() }
+            CatalogError::GraphNotFound {
+                name: name.to_string(),
+                existing: existing.into_iter().map(String::from).collect(),
+            }
         })
     }
     fn save(&self, graph: &PropertyGraph, ddl: &str, replace: bool) -> Result<(), CatalogError> {

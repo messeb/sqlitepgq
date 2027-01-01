@@ -124,7 +124,10 @@ pub fn get(conn: &Connection, state: &Arc<ConnState>, edge_sql: &str) -> Result<
                 let w = num(r.get_ref(3).map_err(|e| e.to_string())?, "edge cost")?
                     .ok_or_else(|| format!("edge cost is NULL for edge {}", id.unwrap_or(eids.len() as i64)))?;
                 if !w.is_finite() || w < 0.0 {
-                    return Err(format!("edge cost must be finite and >= 0 (got {w} for edge {})", id.unwrap_or(eids.len() as i64)));
+                    return Err(format!(
+                        "edge cost must be finite and >= 0 (got {w} for edge {})",
+                        id.unwrap_or(eids.len() as i64)
+                    ));
                 }
                 weights.push(w);
             }

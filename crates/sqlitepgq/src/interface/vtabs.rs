@@ -169,8 +169,11 @@ unsafe impl VTabCursor for RowsCursor {
                         }
                     }
                     let _ = idx_num;
-                    let sql =
-                        if conds.is_empty() { cp.cols_sql.clone() } else { format!("{} WHERE {}", cp.cols_sql, conds.join(" AND ")) };
+                    let sql = if conds.is_empty() {
+                        cp.cols_sql.clone()
+                    } else {
+                        format!("{} WHERE {}", cp.cols_sql, conds.join(" AND "))
+                    };
                     self.start_stmt(&sql, &vals)?;
                 }
                 CursorMode::Graphs => {
@@ -178,7 +181,14 @@ unsafe impl VTabCursor for RowsCursor {
                     self.rows = rows
                         .into_iter()
                         .map(|(a, b, c, d, e, f)| {
-                            vec![Value::Text(a), Value::Text(b), Value::Text(c), Value::Text(d), Value::Text(e), Value::Text(f)]
+                            vec![
+                                Value::Text(a),
+                                Value::Text(b),
+                                Value::Text(c),
+                                Value::Text(d),
+                                Value::Text(e),
+                                Value::Text(f),
+                            ]
                         })
                         .collect();
                 }
@@ -221,7 +231,11 @@ unsafe impl VTabCursor for RowsCursor {
             let i = i as usize;
             if i < self.nvisible {
                 if let Some(st) = &self.stmt {
-                    return if self.stmt_row && i < st.ncols() { ctx.set_result(st.column(i)) } else { ctx.set_result(Value::Null) };
+                    return if self.stmt_row && i < st.ncols() {
+                        ctx.set_result(st.column(i))
+                    } else {
+                        ctx.set_result(Value::Null)
+                    };
                 }
                 match self.rows.get(self.pos).and_then(|r| r.get(i)) {
                     Some(v) => ctx.set_result(v),
@@ -308,7 +322,10 @@ unsafe impl VTab for JsonTab {
         guard("graph_table_json xConnect", || {
             let h = unsafe { db.handle() };
             db.config(VTabConfig::DirectOnly)?;
-            Ok((Cow::Borrowed(c"CREATE TABLE x(value, graph HIDDEN, query HIDDEN, engine HIDDEN)"), JsonTab { base: ffi::sqlite3_vtab::default(), db: h, state: state_of(aux)? }))
+            Ok((
+                Cow::Borrowed(c"CREATE TABLE x(value, graph HIDDEN, query HIDDEN, engine HIDDEN)"),
+                JsonTab { base: ffi::sqlite3_vtab::default(), db: h, state: state_of(aux)? },
+            ))
         })
     }
 
@@ -410,7 +427,11 @@ unsafe impl VTab for GraphTableTab {
                     "graph" => graph = Some(v),
                     "query" => query = Some(v),
                     "engine" => engine = Some(parse_engine(&v).map_err(merr)?),
-                    other => return Err(merr(format!("graph_table: unknown argument '{other}' (expected graph, query, engine)"))),
+                    other => {
+                        return Err(merr(format!(
+                            "graph_table: unknown argument '{other}' (expected graph, query, engine)"
+                        )))
+                    }
                 }
             }
             let query = query.ok_or_else(|| merr("graph_table: missing argument query = '...'"))?;
@@ -426,7 +447,15 @@ unsafe impl VTab for GraphTableTab {
             let sql = format!("CREATE TABLE x({})", cols.join(", "));
             Ok((
                 decl(sql)?,
-                GraphTableTab { base: ffi::sqlite3_vtab::default(), db: h, state: state_of(aux)?, graph, query, engine, ncols: plan.columns.len() },
+                GraphTableTab {
+                    base: ffi::sqlite3_vtab::default(),
+                    db: h,
+                    state: state_of(aux)?,
+                    graph,
+                    query,
+                    engine,
+                    ncols: plan.columns.len(),
+                },
             ))
         })
     }
@@ -475,7 +504,12 @@ unsafe impl VTab for GraphTableTab {
             self.db,
             self.state.clone(),
             self.ncols,
-            CursorMode::Table { graph: self.graph.clone(), query: self.query.clone(), engine: self.engine, ncols: self.ncols },
+            CursorMode::Table {
+                graph: self.graph.clone(),
+                query: self.query.clone(),
+                engine: self.engine,
+                ncols: self.ncols,
+            },
         ))
     }
 }
@@ -524,7 +558,11 @@ unsafe impl VTab for BfsTab {
             // Optional pushdown of `d = ?` (single target: early-exit search).
             let mut d_slot = None;
             for (i, c) in info.constraints().enumerate() {
-                if c.column() == 0 && c.is_usable() && c.operator() == IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_EQ && d_slot.is_none() {
+                if c.column() == 0
+                    && c.is_usable()
+                    && c.operator() == IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_EQ
+                    && d_slot.is_none()
+                {
                     d_slot = Some(i);
                 }
             }
@@ -558,7 +596,12 @@ fn int_arg(vals: &[Value], i: usize, default: i64) -> Result<i64> {
     }
 }
 
-fn bfs_rows(conn: &Connection, state: &Arc<ConnState>, vals: &[Value], target: Option<Value>) -> Result<Vec<Vec<Value>>> {
+fn bfs_rows(
+    conn: &Connection,
+    state: &Arc<ConnState>,
+    vals: &[Value],
+    target: Option<Value>,
+) -> Result<Vec<Vec<Value>>> {
     let edge_sql = match vals.first() {
         Some(Value::Text(s)) => s.clone(),
         _ => return Err(merr("pgq_bfs(edge_sql, source, ...): edge_sql must be text")),
@@ -669,7 +712,11 @@ unsafe impl VTab for PathsTab {
             };
             let mut d_slot = None;
             for (i, c) in info.constraints().enumerate() {
-                if c.column() == 0 && c.is_usable() && c.operator() == IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_EQ && d_slot.is_none() {
+                if c.column() == 0
+                    && c.is_usable()
+                    && c.operator() == IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_EQ
+                    && d_slot.is_none()
+                {
                     d_slot = Some(i);
                 }
             }
@@ -730,7 +777,12 @@ fn text_arg(vals: &[Value], i: usize, default: &str) -> Result<String> {
     }
 }
 
-fn paths_rows(conn: &Connection, state: &Arc<ConnState>, vals: &[Value], target: Option<Value>) -> Result<Vec<Vec<Value>>> {
+fn paths_rows(
+    conn: &Connection,
+    state: &Arc<ConnState>,
+    vals: &[Value],
+    target: Option<Value>,
+) -> Result<Vec<Vec<Value>>> {
     use std::fmt::Write;
     let edge_sql = match vals.first() {
         Some(Value::Text(s)) => s.clone(),

@@ -17,10 +17,9 @@ impl std::fmt::Display for CsrError {
             CsrError::WeightCount { expected, got } => {
                 write!(f, "expected {expected} edge weights, got {got}")
             }
-            CsrError::InvalidWeight { edge, value } => write!(
-                f,
-                "edge {edge} has weight {value}; weights must be finite and >= 0"
-            ),
+            CsrError::InvalidWeight { edge, value } => {
+                write!(f, "edge {edge} has weight {value}; weights must be finite and >= 0")
+            }
             CsrError::UnboundedWalk => {
                 write!(f, "WALK path enumeration needs a finite upper length bound")
             }

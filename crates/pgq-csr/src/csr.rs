@@ -71,10 +71,7 @@ impl Csr {
         I: IntoIterator<Item = (i64, i64)>,
     {
         let edges: Vec<(i64, i64)> = edges.into_iter().collect();
-        assert!(
-            edges.len() < u32::MAX as usize,
-            "pgq-csr: too many edges for u32 edge ordinals"
-        );
+        assert!(edges.len() < u32::MAX as usize, "pgq-csr: too many edges for u32 edge ordinals");
         let mut ids: Vec<i64> = nodes.into_iter().collect();
         ids.reserve(edges.len() * 2);
         for &(s, d) in &edges {
@@ -89,10 +86,7 @@ impl Csr {
             index.insert(id, i as u32);
         }
         let n = ids.len();
-        let dense: Vec<(u32, u32)> = edges
-            .iter()
-            .map(|&(s, d)| (index[&s], index[&d]))
-            .collect();
+        let dense: Vec<(u32, u32)> = edges.iter().map(|&(s, d)| (index[&s], index[&d])).collect();
 
         // counting sort by source
         let mut deg = vec![0usize; n + 1];
@@ -140,16 +134,9 @@ impl Csr {
     /// finite and `>= 0`. Undirected graphs use the same weight both ways.
     pub fn with_weights(mut self, weights: Vec<f64>) -> Result<Csr, CsrError> {
         if weights.len() != self.n_input {
-            return Err(CsrError::WeightCount {
-                expected: self.n_input,
-                got: weights.len(),
-            });
+            return Err(CsrError::WeightCount { expected: self.n_input, got: weights.len() });
         }
-        if let Some((edge, &value)) = weights
-            .iter()
-            .enumerate()
-            .find(|(_, w)| !w.is_finite() || **w < 0.0)
-        {
+        if let Some((edge, &value)) = weights.iter().enumerate().find(|(_, w)| !w.is_finite() || **w < 0.0) {
             return Err(CsrError::InvalidWeight { edge, value });
         }
         self.weights = Some(self.edge_ids.iter().map(|&e| weights[e as usize]).collect());
@@ -247,9 +234,7 @@ impl Csr {
 
     /// Out-degree of `id` (0 for unknown ids).
     pub fn out_degree(&self, id: i64) -> usize {
-        self.dense(id)
-            .map(|v| self.offsets[v as usize + 1] - self.offsets[v as usize])
-            .unwrap_or(0)
+        self.dense(id).map(|v| self.offsets[v as usize + 1] - self.offsets[v as usize]).unwrap_or(0)
     }
 
     /// Out-neighbors of `id` as external ids (empty for unknown ids).
@@ -306,11 +291,7 @@ impl Csr {
     /// ignored. Bit-parallel: 64 sources share one traversal.
     pub fn bfs_multi(&self, starts: &[i64], min: u32, max: u32) -> Vec<(i64, i64, u32)> {
         let mut seen_src = std::collections::HashSet::new();
-        let srcs: Vec<u32> = starts
-            .iter()
-            .filter_map(|&s| self.dense(s))
-            .filter(|&s| seen_src.insert(s))
-            .collect();
+        let srcs: Vec<u32> = starts.iter().filter_map(|&s| self.dense(s)).filter(|&s| seen_src.insert(s)).collect();
         let n = self.num_nodes();
         let mut out = Vec::new();
         if srcs.is_empty() || min > max {
@@ -339,11 +320,7 @@ impl Csr {
                 while bits != 0 {
                     let bit = bits.trailing_zeros() as usize;
                     bits &= bits - 1;
-                    out.push((
-                        self.ids[batch[bit] as usize],
-                        self.ids[v as usize],
-                        depth,
-                    ));
+                    out.push((self.ids[batch[bit] as usize], self.ids[v as usize], depth));
                 }
             };
             if min == 0 {
@@ -402,23 +379,12 @@ impl Csr {
     }
 
     /// See [`Searcher::shortest_walks_with_paths`].
-    pub fn shortest_walks_with_paths(
-        &self,
-        start: i64,
-        min: u32,
-        max: u32,
-    ) -> Vec<(i64, u32, Vec<i64>, Vec<usize>)> {
+    pub fn shortest_walks_with_paths(&self, start: i64, min: u32, max: u32) -> Vec<(i64, u32, Vec<i64>, Vec<usize>)> {
         self.searcher().shortest_walks_with_paths(start, min, max)
     }
 
     /// See [`Searcher::shortest_walk_path`].
-    pub fn shortest_walk_path(
-        &self,
-        start: i64,
-        end: i64,
-        min: u32,
-        max: u32,
-    ) -> Option<(Vec<i64>, Vec<usize>)> {
+    pub fn shortest_walk_path(&self, start: i64, end: i64, min: u32, max: u32) -> Option<(Vec<i64>, Vec<usize>)> {
         self.searcher().shortest_walk_path(start, end, min, max)
     }
 
@@ -436,8 +402,6 @@ impl Csr {
 
     /// Shortest path distance (number of edges), `None` if unreachable.
     pub fn distance(&self, a: i64, b: i64) -> Option<u32> {
-        self.searcher()
-            .shortest_path(a, b)
-            .map(|(v, _)| (v.len() - 1) as u32)
+        self.searcher().shortest_path(a, b).map(|(v, _)| (v.len() - 1) as u32)
     }
 }

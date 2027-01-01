@@ -59,10 +59,7 @@ mod tests {
 
     fn sample() -> Csr {
         // 10 -> 20 -> 30 -> 40, 10 -> 30, 40 -> 10 (cycle), 50 isolated
-        Csr::from_nodes_and_edges(
-            [50],
-            [(10, 20), (20, 30), (30, 40), (10, 30), (40, 10)],
-        )
+        Csr::from_nodes_and_edges([50], [(10, 20), (20, 30), (30, 40), (10, 30), (40, 10)])
     }
 
     #[test]
@@ -101,10 +98,7 @@ mod tests {
         let mut r = g.bfs_walk(10, 1, 4);
         r.sort_by_key(|&(v, d)| (d, v));
         // depth1: 20,30  depth2: 30,40  depth3: 40,10  depth4: 10,20,30
-        assert_eq!(
-            r,
-            vec![(20, 1), (30, 1), (30, 2), (40, 2), (10, 3), (40, 3), (10, 4), (20, 4), (30, 4)]
-        );
+        assert_eq!(r, vec![(20, 1), (30, 1), (30, 2), (40, 2), (10, 3), (40, 3), (10, 4), (20, 4), (30, 4)]);
     }
 
     #[test]
@@ -119,10 +113,7 @@ mod tests {
         assert_eq!(r, vec![(1, 2), (2, 3), (3, 3)]);
         assert_eq!(g.shortest_walks(3, 1, UNBOUNDED), vec![]);
         assert_eq!(g.shortest_walks(3, 0, UNBOUNDED), vec![(3, 0)]);
-        assert_eq!(
-            g.shortest_walk_path(1, 3, 2, UNBOUNDED),
-            Some((vec![1, 2, 1, 3], vec![0, 1, 2]))
-        );
+        assert_eq!(g.shortest_walk_path(1, 3, 2, UNBOUNDED), Some((vec![1, 2, 1, 3], vec![0, 1, 2])));
         assert_eq!(g.shortest_walk_path(1, 1, 1, 5), Some((vec![1, 2, 1], vec![0, 1])));
         assert_eq!(g.shortest_walk_path(1, 1, 0, 5), Some((vec![1], vec![])));
         assert_eq!(g.shortest_walk_path(1, 3, 2, 2), None);
@@ -164,17 +155,7 @@ mod tests {
         let g = sample();
         let mut r = g.bfs_multi(&[10, 40, 10, 999], 1, 2);
         r.sort();
-        assert_eq!(
-            r,
-            vec![
-                (10, 20, 1),
-                (10, 30, 1),
-                (10, 40, 2),
-                (40, 10, 1),
-                (40, 20, 2),
-                (40, 30, 2)
-            ]
-        );
+        assert_eq!(r, vec![(10, 20, 1), (10, 30, 1), (10, 40, 2), (40, 10, 1), (40, 20, 2), (40, 30, 2)]);
     }
 
     #[test]

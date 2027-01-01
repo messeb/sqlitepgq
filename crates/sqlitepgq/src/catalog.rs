@@ -74,6 +74,8 @@ pub fn list_graphs(conn: &Connection) -> CResult<Vec<(String, String, String, St
     let rows = SqliteGraphCatalogRepository::new(conn).list()?;
     Ok(rows
         .into_iter()
-        .map(|s| (s.name.into_string(), json(&s.vertex_tables), json(&s.edge_tables), json(&s.labels), s.ddl, s.created_at))
+        .map(|s| {
+            (s.name.into_string(), json(&s.vertex_tables), json(&s.edge_tables), json(&s.labels), s.ddl, s.created_at)
+        })
         .collect())
 }

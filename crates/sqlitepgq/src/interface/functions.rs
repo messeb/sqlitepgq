@@ -6,10 +6,10 @@ use crate::application::{engine_name, parse_engine};
 use crate::catalog;
 use crate::infrastructure::{host_event_bus, ConnState};
 use crate::VERSION;
+use rusqlite::functions::Context;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Result};
-use rusqlite::functions::Context;
 use std::sync::Arc;
 
 /// Collect a JSON array argument (or a scalar) into `out`.
@@ -87,7 +87,11 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
                 } else {
                     (ctx.get::<Option<String>>(0)?, text_arg(ctx, 1, "pgq_to_sql: query")?)
                 };
-                let engine = if ctx.len() > 2 { Some(parse_engine(&text_arg(ctx, 2, "engine")?).map_err(user_err)?) } else { None };
+                let engine = if ctx.len() > 2 {
+                    Some(parse_engine(&text_arg(ctx, 2, "engine")?).map_err(user_err)?)
+                } else {
+                    None
+                };
                 let conn = unsafe { ctx.get_connection()? };
                 let p = st.plan(&conn, graph.as_deref(), &query, engine).map_err(user_err)?;
                 Ok(p.plan.sql.clone())
@@ -198,20 +202,27 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
     })?;
 
     // pgq_check_cost(x): x if it is a finite number >= 0, else an error.
-    conn.create_scalar_function("pgq_check_cost", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx| {
-        guard("pgq_check_cost", || {
-            let v = match ctx.get_raw(0) {
-                ValueRef::Integer(i) => i as f64,
-                ValueRef::Real(f) => f,
-                ValueRef::Null => return Err(rusqlite::Error::UserFunctionError("pgq: edge cost is NULL".into())),
-                _ => return Err(rusqlite::Error::UserFunctionError("pgq: edge cost must be numeric".into())),
-            };
-            if !v.is_finite() || v < 0.0 {
-                return Err(rusqlite::Error::UserFunctionError(format!("pgq: edge cost must be finite and >= 0 (got {v})").into()));
-            }
-            Ok(v)
-        })
-    })?;
+    conn.create_scalar_function(
+        "pgq_check_cost",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            guard("pgq_check_cost", || {
+                let v = match ctx.get_raw(0) {
+                    ValueRef::Integer(i) => i as f64,
+                    ValueRef::Real(f) => f,
+                    ValueRef::Null => return Err(rusqlite::Error::UserFunctionError("pgq: edge cost is NULL".into())),
+                    _ => return Err(rusqlite::Error::UserFunctionError("pgq: edge cost must be numeric".into())),
+                };
+                if !v.is_finite() || v < 0.0 {
+                    return Err(rusqlite::Error::UserFunctionError(
+                        format!("pgq: edge cost must be finite and >= 0 (got {v})").into(),
+                    ));
+                }
+                Ok(v)
+            })
+        },
+    )?;
     // pgq_ids_div(arr, k): decode every id (id / k).
     conn.create_scalar_function("pgq_ids_div", 2, det_json, |ctx| {
         guard("pgq_ids_div", || {
@@ -251,4 +262,3 @@ pub fn register(conn: &Connection, st: &Arc<ConnState>) -> Result<()> {
 
     Ok(())
 }
-

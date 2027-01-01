@@ -31,5 +31,4 @@ impl std::hash::Hasher for FxHasher {
     }
 }
 
-pub(crate) type FxMap<K, V> =
-    HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+pub(crate) type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;

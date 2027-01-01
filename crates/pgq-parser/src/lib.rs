@@ -95,8 +95,9 @@ mod tests {
 
     #[test]
     fn simple_match() {
-        let q = parse_query("MATCH (a:Person WHERE a.name = 'Alice')-[k:Knows]->(b:Person) COLUMNS (b.name AS name, a.id)")
-            .unwrap();
+        let q =
+            parse_query("MATCH (a:Person WHERE a.name = 'Alice')-[k:Knows]->(b:Person) COLUMNS (b.name AS name, a.id)")
+                .unwrap();
         assert_eq!(q.patterns.len(), 1);
         let p = &q.patterns[0];
         assert_eq!(p.nodes.len(), 2);
@@ -167,7 +168,8 @@ mod tests {
 
     #[test]
     fn optional_and_params() {
-        let q = parse_query("MATCH (s:Student WHERE s.id = :sid)-[sa:StudyAt]->?(u:University) COLUMNS (s.name)").unwrap();
+        let q =
+            parse_query("MATCH (s:Student WHERE s.id = :sid)-[sa:StudyAt]->?(u:University) COLUMNS (s.name)").unwrap();
         assert!(q.patterns[0].edges[0].optional);
         let w = q.patterns[0].nodes[0].where_.as_ref().unwrap();
         assert!(w.toks.iter().any(|t| t.kind == TokKind::Param && t.text == ":sid"));
@@ -195,10 +197,31 @@ mod tests {
     #[test]
     fn never_panics_on_garbage() {
         let inputs = [
-            "MATCH (", "MATCH ()-", "MATCH ()-[", "MATCH ()-[]", "MATCH ()<", "MATCH ()<-", "MATCH ()-[]->{",
-            "MATCH ()-[]->{1,", "MATCH (a WHERE", "MATCH (a:", "MATCH (a:A|", "MATCH (a) COLUMNS (", "GRAPH_TABLE (",
-            "GRAPH_TABLE (g MATCH (a)", "MATCH (a) WHERE ((", "\"", "`x", "/* ", "x'", "MATCH (a) COLUMNS (a AS)",
-            "MATCH p = ", "MATCH ANY", "MATCH SHORTEST x", "MATCH (é:Ü)", "MATCH ()-[]->{99999999999}()",
+            "MATCH (",
+            "MATCH ()-",
+            "MATCH ()-[",
+            "MATCH ()-[]",
+            "MATCH ()<",
+            "MATCH ()<-",
+            "MATCH ()-[]->{",
+            "MATCH ()-[]->{1,",
+            "MATCH (a WHERE",
+            "MATCH (a:",
+            "MATCH (a:A|",
+            "MATCH (a) COLUMNS (",
+            "GRAPH_TABLE (",
+            "GRAPH_TABLE (g MATCH (a)",
+            "MATCH (a) WHERE ((",
+            "\"",
+            "`x",
+            "/* ",
+            "x'",
+            "MATCH (a) COLUMNS (a AS)",
+            "MATCH p = ",
+            "MATCH ANY",
+            "MATCH SHORTEST x",
+            "MATCH (é:Ü)",
+            "MATCH ()-[]->{99999999999}()",
         ];
         for i in inputs {
             let _ = parse_query(i);
@@ -232,7 +255,14 @@ mod tests {
         assert_eq!(q.patterns[0].edges[0].var.as_deref(), Some("cost"));
         let q = parse_query("MATCH ALL CHEAPEST (a)-[e]->+(b) COLUMNS (a.id)").unwrap();
         assert_eq!(q.patterns[0].prefix, PathPrefix::AllCheapest);
-        for pre in ["ANY SHORTEST PATH", "ALL SHORTEST PATHS", "ANY 2 PATHS", "ALL PATHS", "SHORTEST 1 GROUPS PATHS", "ANY CHEAPEST PATH"] {
+        for pre in [
+            "ANY SHORTEST PATH",
+            "ALL SHORTEST PATHS",
+            "ANY 2 PATHS",
+            "ALL PATHS",
+            "SHORTEST 1 GROUPS PATHS",
+            "ANY CHEAPEST PATH",
+        ] {
             let q = parse_query(&format!("MATCH p = {pre} (a)-[e]->+(b) COLUMNS (a.id)")).unwrap();
             assert_ne!(q.patterns[0].prefix, PathPrefix::None, "{pre}");
         }

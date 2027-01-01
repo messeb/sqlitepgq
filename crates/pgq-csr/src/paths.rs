@@ -36,14 +36,7 @@ pub struct PathQuery<'k> {
 impl<'k> PathQuery<'k> {
     /// `mode`, lengths `0..=UNBOUNDED`, no end, no limit.
     pub fn new(mode: PathMode) -> Self {
-        PathQuery {
-            mode,
-            min_len: 0,
-            max_len: UNBOUNDED,
-            end: None,
-            limit: None,
-            edge_keys: None,
-        }
+        PathQuery { mode, min_len: 0, max_len: UNBOUNDED, end: None, limit: None, edge_keys: None }
     }
     pub fn min_len(mut self, n: u32) -> Self {
         self.min_len = n;
@@ -121,10 +114,7 @@ impl<'a> PathIter<'a> {
 
     fn current(&self) -> (Vec<i64>, Vec<usize>) {
         let v = self.stack.iter().map(|f| self.g.ids[f.0 as usize]).collect();
-        let e = self.stack[1..]
-            .iter()
-            .map(|f| self.g.edge_ids[f.2] as usize)
-            .collect();
+        let e = self.stack[1..].iter().map(|f| self.g.edge_ids[f.2] as usize).collect();
         (v, e)
     }
 
@@ -297,11 +287,7 @@ impl Csr {
             start: s,
             stack: Vec::new(),
             on_path: vec![0; self.num_nodes()],
-            key_used: if q.mode == PathMode::Trail {
-                vec![0; nkeys.div_ceil(64)]
-            } else {
-                vec![]
-            },
+            key_used: if q.mode == PathMode::Trail { vec![0; nkeys.div_ceil(64)] } else { vec![] },
             to_end,
             started: false,
             reached_max: false,

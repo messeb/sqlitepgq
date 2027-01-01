@@ -2,7 +2,10 @@
 //! `pragma_foreign_key_list`, and the dangling-edge check.
 
 use super::storage;
-use pgq_catalog::{CatalogError, ColumnSchema, Endpoint, ForeignKeyColumn, PropertyGraph, SchemaIntrospector, SchemaName, TableName, TableSchema};
+use pgq_catalog::{
+    CatalogError, ColumnSchema, Endpoint, ForeignKeyColumn, PropertyGraph, SchemaIntrospector, SchemaName, TableName,
+    TableSchema,
+};
 use pgq_planner::{qi, qtable};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -37,7 +40,8 @@ impl SchemaIntrospector for SqliteSchemaIntrospector<'_> {
             .optional()
             .map_err(storage)?
             .ok_or_else(|| CatalogError::TableNotFound { table: table.to_string() })?;
-        let mut st = self.conn.prepare("SELECT name, type, pk FROM pragma_table_info(?1, ?2) ORDER BY cid").map_err(storage)?;
+        let mut st =
+            self.conn.prepare("SELECT name, type, pk FROM pragma_table_info(?1, ?2) ORDER BY cid").map_err(storage)?;
         let columns = st
             .query_map(params![name, schema_s], |r| {
                 Ok(ColumnSchema {
@@ -69,7 +73,11 @@ impl SchemaIntrospector for SqliteSchemaIntrospector<'_> {
         Ok(TableSchema { name: name.into(), columns, without_rowid })
     }
 
-    fn foreign_keys(&self, schema: Option<&SchemaName>, table: &TableName) -> Result<Vec<ForeignKeyColumn>, CatalogError> {
+    fn foreign_keys(
+        &self,
+        schema: Option<&SchemaName>,
+        table: &TableName,
+    ) -> Result<Vec<ForeignKeyColumn>, CatalogError> {
         let mut st = self
             .conn
             .prepare("SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list(?1, ?2) ORDER BY id, seq")
@@ -89,12 +97,18 @@ impl SchemaIntrospector for SqliteSchemaIntrospector<'_> {
         Ok(v)
     }
 
-    fn first_dangling_key(&self, g: &PropertyGraph, edge: usize, ep: Endpoint<'_>) -> Result<Option<String>, CatalogError> {
+    fn first_dangling_key(
+        &self,
+        g: &PropertyGraph,
+        edge: usize,
+        ep: Endpoint<'_>,
+    ) -> Result<Option<String>, CatalogError> {
         let e = &g.edges[edge];
         let v = g.vertex(ep.vertex);
         let ea = qi("_e");
         let va = qi("_v");
-        let cond: Vec<String> = ep.key.iter().zip(ep.refs).map(|(k, r)| format!("{va}.{} = {ea}.{}", qi(r), qi(k))).collect();
+        let cond: Vec<String> =
+            ep.key.iter().zip(ep.refs).map(|(k, r)| format!("{va}.{} = {ea}.{}", qi(r), qi(k))).collect();
         let notnull: Vec<String> = ep.key.iter().map(|k| format!("{ea}.{} IS NOT NULL", qi(k))).collect();
         let sel: Vec<String> = ep.key.iter().map(|k| format!("{ea}.{}", qi(k))).collect();
         let sql = format!(

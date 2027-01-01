@@ -21,18 +21,43 @@ impl fmt::Display for ElementKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CatalogError {
     /// The graph is not in the catalog; `existing` lists the graphs that are.
-    GraphNotFound { name: String, existing: Vec<String> },
+    GraphNotFound {
+        name: String,
+        existing: Vec<String>,
+    },
     /// No graph was ever created in this database.
-    NoCatalog { name: String },
-    GraphAlreadyExists { name: String },
-    DuplicateElementTable { kind: ElementKind, name: String },
-    DuplicateLabel { label: String },
-    DuplicateProperty { property: String, table: String },
+    NoCatalog {
+        name: String,
+    },
+    GraphAlreadyExists {
+        name: String,
+    },
+    DuplicateElementTable {
+        kind: ElementKind,
+        name: String,
+    },
+    DuplicateLabel {
+        label: String,
+    },
+    DuplicateProperty {
+        property: String,
+        table: String,
+    },
     /// `table` is already rendered (optionally `schema.table`).
-    TableNotFound { table: String },
-    ColumnNotFound { column: String, table: String, available: Vec<String> },
-    VertexTableNotInGraph { name: String },
-    WithoutRowid { table: String },
+    TableNotFound {
+        table: String,
+    },
+    ColumnNotFound {
+        column: String,
+        table: String,
+        available: Vec<String>,
+    },
+    VertexTableNotInGraph {
+        name: String,
+    },
+    WithoutRowid {
+        table: String,
+    },
     TooManySubLabels,
     /// Any other violated definition rule (key inference, key arity, dangling edges).
     Invalid(String),
@@ -59,7 +84,9 @@ impl fmt::Display for CatalogError {
                 write!(f, "{kind} table {name} is listed twice; use AS to give it another name")
             }
             DuplicateLabel { label } => write!(f, "label {label} is used by more than one element table"),
-            DuplicateProperty { property, table } => write!(f, "property {property} is defined twice for table {table}"),
+            DuplicateProperty { property, table } => {
+                write!(f, "property {property} is defined twice for table {table}")
+            }
             TableNotFound { table } => write!(f, "table {table} does not exist"),
             ColumnNotFound { column, table, available } => {
                 write!(f, "column {column} does not exist in table {table} (columns: {})", available.join(", "))

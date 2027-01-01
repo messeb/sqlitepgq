@@ -44,10 +44,7 @@ impl PartialOrd for Key {
 }
 impl Ord for Key {
     fn cmp(&self, o: &Self) -> Ordering {
-        o.cost
-            .total_cmp(&self.cost)
-            .then(o.len.cmp(&self.len))
-            .then(o.id.cmp(&self.id))
+        o.cost.total_cmp(&self.cost).then(o.len.cmp(&self.len)).then(o.id.cmp(&self.id))
     }
 }
 
@@ -73,31 +70,15 @@ pub(crate) fn label_setting(
     h: Option<&[f64]>,
 ) -> LabelResult {
     let cap = if max == UNBOUNDED { min } else { max };
-    let mut res = LabelResult {
-        labels: Vec::new(),
-        hits: Vec::new(),
-        settled: FxMap::default(),
-        cap,
-    };
+    let mut res = LabelResult { labels: Vec::new(), hits: Vec::new(), settled: FxMap::default(), cap };
     if k == 0 || min > max {
         return res;
     }
     let mut pops: FxMap<(u32, u32), u32> = FxMap::default();
     let mut vhits: FxMap<u32, u32> = FxMap::default();
     let mut heap = BinaryHeap::new();
-    res.labels.push(Label {
-        v: s,
-        c: 0,
-        len: 0,
-        cost: 0.0,
-        parent: NONE,
-        slot: 0,
-    });
-    heap.push(Key {
-        cost: 0.0,
-        len: 0,
-        id: 0,
-    });
+    res.labels.push(Label { v: s, c: 0, len: 0, cost: 0.0, parent: NONE, slot: 0 });
+    heap.push(Key { cost: 0.0, len: 0, id: 0 });
     while let Some(Key { id, .. }) = heap.pop() {
         let l = res.labels[id as usize];
         let p = pops.entry((l.v, l.c)).or_insert(0);
@@ -134,19 +115,8 @@ pub(crate) fn label_setting(
             let slot = base + i;
             let ncost = l.cost + cost(g.edge_ids[slot] as usize);
             assert!(res.labels.len() < NONE as usize, "pgq-csr: too many labels");
-            res.labels.push(Label {
-                v: w,
-                c: nc,
-                len: l.len + 1,
-                cost: ncost,
-                parent: id,
-                slot,
-            });
-            heap.push(Key {
-                cost: ncost + hw,
-                len: l.len + 1,
-                id: (res.labels.len() - 1) as u32,
-            });
+            res.labels.push(Label { v: w, c: nc, len: l.len + 1, cost: ncost, parent: id, slot });
+            heap.push(Key { cost: ncost + hw, len: l.len + 1, id: (res.labels.len() - 1) as u32 });
         }
     }
     res

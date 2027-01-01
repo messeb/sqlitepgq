@@ -104,9 +104,16 @@ impl ConnState {
     }
 
     /// Plan `query` (cached). `graph` may be `None` when the query names it.
-    pub fn plan(&self, conn: &Connection, graph: Option<&str>, query: &str, engine: Option<Engine>) -> Result<Arc<CachedPlan>, String> {
+    pub fn plan(
+        &self,
+        conn: &Connection,
+        graph: Option<&str>,
+        query: &str,
+        engine: Option<Engine>,
+    ) -> Result<Arc<CachedPlan>, String> {
         let e = engine.unwrap_or_else(|| self.engine());
-        let key: PlanKey = (graph.map(|g| g.to_ascii_lowercase()).unwrap_or_default(), query.to_string(), engine_code(e));
+        let key: PlanKey =
+            (graph.map(|g| g.to_ascii_lowercase()).unwrap_or_default(), query.to_string(), engine_code(e));
         let repo = SqliteGraphCatalogRepository::new(conn);
         let validity = repo.validity();
         {

@@ -47,8 +47,17 @@ pub struct ForeignKeyColumn {
 pub trait SchemaIntrospector {
     /// Table (or view) with its columns. Fails with `TableNotFound`.
     fn table(&self, schema: Option<&SchemaName>, table: &str) -> Result<TableSchema, CatalogError>;
-    fn foreign_keys(&self, schema: Option<&SchemaName>, table: &TableName) -> Result<Vec<ForeignKeyColumn>, CatalogError>;
+    fn foreign_keys(
+        &self,
+        schema: Option<&SchemaName>,
+        table: &TableName,
+    ) -> Result<Vec<ForeignKeyColumn>, CatalogError>;
     /// The first non-NULL key of `edge`'s endpoint that references no vertex
     /// row, rendered as a JSON array, or `None` if every key resolves.
-    fn first_dangling_key(&self, graph: &PropertyGraph, edge: usize, endpoint: Endpoint<'_>) -> Result<Option<String>, CatalogError>;
+    fn first_dangling_key(
+        &self,
+        graph: &PropertyGraph,
+        edge: usize,
+        endpoint: Endpoint<'_>,
+    ) -> Result<Option<String>, CatalogError>;
 }

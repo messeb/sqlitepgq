@@ -12,7 +12,8 @@ struct FakeSchema {
 
 impl FakeSchema {
     fn table(mut self, name: &str, cols: &[(&str, &str, u32)]) -> Self {
-        let columns = cols.iter().map(|(n, t, pk)| ColumnSchema { name: (*n).into(), decl_type: (*t).into(), pk: *pk }).collect();
+        let columns =
+            cols.iter().map(|(n, t, pk)| ColumnSchema { name: (*n).into(), decl_type: (*t).into(), pk: *pk }).collect();
         self.tables.insert(name.to_lowercase(), TableSchema { name: name.into(), columns, without_rowid: false });
         self
     }
@@ -46,7 +47,9 @@ fn social() -> FakeSchema {
 }
 
 fn define(schema: &FakeSchema, ddl: &str) -> Result<PropertyGraph, CatalogError> {
-    let pgq_parser::Statement::CreateGraph(c) = pgq_parser::parse_statement(ddl).unwrap() else { panic!("not a create") };
+    let pgq_parser::Statement::CreateGraph(c) = pgq_parser::parse_statement(ddl).unwrap() else {
+        panic!("not a create")
+    };
     GraphDefinitionService::new(schema).define(&c)
 }
 
@@ -70,11 +73,23 @@ fn resolves_explicit_keys() {
 #[test]
 fn infers_keys_from_foreign_keys_and_rejects_ambiguity() {
     let s = social().fk("knows", 0, "person", "src", Some("id"));
-    let g = define(&s, "CREATE PROPERTY GRAPH g VERTEX TABLES (person) EDGE TABLES (knows SOURCE person DESTINATION person)").unwrap();
+    let g = define(
+        &s,
+        "CREATE PROPERTY GRAPH g VERTEX TABLES (person) EDGE TABLES (knows SOURCE person DESTINATION person)",
+    )
+    .unwrap();
     assert_eq!(g.edges[0].dst_key[0], "src");
     let s = s.fk("knows", 1, "person", "dst", Some("id"));
-    let err = define(&s, "CREATE PROPERTY GRAPH g VERTEX TABLES (person) EDGE TABLES (knows SOURCE person DESTINATION person)").unwrap_err();
-    assert!(err.to_string().starts_with("multiple primary key - foreign key relationships detected between knows and Person"), "{err}");
+    let err = define(
+        &s,
+        "CREATE PROPERTY GRAPH g VERTEX TABLES (person) EDGE TABLES (knows SOURCE person DESTINATION person)",
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string()
+            .starts_with("multiple primary key - foreign key relationships detected between knows and Person"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -113,7 +128,10 @@ fn in_memory_repository_round_trip() {
     repo.save(&g, DDL, false).unwrap();
     assert!(repo.exists(&"Social".into()).unwrap());
     assert_eq!(repo.save(&g, DDL, false).unwrap_err().to_string(), "property graph social already exists");
-    assert_eq!(repo.load(&"x".into()).unwrap_err().to_string(), "property graph x does not exist (existing graphs: social)");
+    assert_eq!(
+        repo.load(&"x".into()).unwrap_err().to_string(),
+        "property graph x does not exist (existing graphs: social)"
+    );
     assert_eq!(repo.list().unwrap()[0].labels, vec![Label::from("Person"), Label::from("Knows")]);
     assert!(repo.delete(&"social".into()).unwrap());
     assert!(!repo.delete(&"social".into()).unwrap());

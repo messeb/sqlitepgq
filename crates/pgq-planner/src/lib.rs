@@ -55,10 +55,7 @@ pub fn plan_text(g: &Graph, query: &str, opts: &Options) -> Result<Plan, PlanErr
     let q = pgq_parser::parse_query(query).map_err(|e| PlanError(e.to_string()))?;
     if let Some(name) = &q.graph {
         if !name.eq_ignore_ascii_case(&g.name) {
-            return err(format!(
-                "query names property graph '{name}' but was run against '{}'",
-                g.name
-            ));
+            return err(format!("query names property graph '{name}' but was run against '{}'", g.name));
         }
     }
     plan(g, &q, opts)
@@ -94,19 +91,28 @@ pub fn plan(g: &Graph, q: &GraphTableQuery, opts: &Options) -> Result<Plan, Plan
                 PathPrefix::None | PathPrefix::All | PathPrefix::AllShortest | PathPrefix::ShortestKGroups(_) => {}
                 ref other => {
                     return err(format!(
-                        "path selector {} needs a quantified edge in the pattern (write -[e]->{{1,1}} for a single edge)",
-                        prefix_name(other, &pmode)
-                    ))
+                    "path selector {} needs a quantified edge in the pattern (write -[e]->{{1,1}} for a single edge)",
+                    prefix_name(other, &pmode)
+                ))
                 }
             }
         }
-        if matches!(p.prefix, PathPrefix::AnyK(0) | PathPrefix::ShortestK(0) | PathPrefix::ShortestKGroups(0) | PathPrefix::CheapestK(0)) {
+        if matches!(
+            p.prefix,
+            PathPrefix::AnyK(0) | PathPrefix::ShortestK(0) | PathPrefix::ShortestKGroups(0) | PathPrefix::CheapestK(0)
+        ) {
             return err("the path count of a selector must be at least 1");
         }
         let mut nkeys = Vec::new();
         let mut ekeys = Vec::new();
         for n in &p.nodes {
-            nkeys.push(b.add_var(&n.var, Kind::Vertex, &n.labels, n.where_.as_ref().map(|e| e.toks.clone()), &mut anon)?);
+            nkeys.push(b.add_var(
+                &n.var,
+                Kind::Vertex,
+                &n.labels,
+                n.where_.as_ref().map(|e| e.toks.clone()),
+                &mut anon,
+            )?);
         }
         for (i, e) in p.edges.iter().enumerate() {
             if e.quantifier.is_some() && e.direction == Direction::Both {
@@ -206,9 +212,7 @@ pub fn plan(g: &Graph, q: &GraphTableQuery, opts: &Options) -> Result<Plan, Plan
             .iter()
             .filter(|k| {
                 let v = &b.vars[*k];
-                !v.anonymous
-                    && (v.kind == Kind::Vertex
-                        || (edges_too && b.edges[v.edge.unwrap()].quant.is_none()))
+                !v.anonymous && (v.kind == Kind::Vertex || (edges_too && b.edges[v.edge.unwrap()].quant.is_none()))
             })
             .cloned()
             .collect()

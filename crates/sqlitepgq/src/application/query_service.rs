@@ -14,14 +14,19 @@ pub fn target_graph(arg: Option<&str>, in_query: Option<&str>) -> Result<GraphNa
         }
         (Some(g), _) => Ok(GraphName::new(g)),
         (None, Some(qg)) => Ok(GraphName::new(qg)),
-        (None, None) => {
-            Err(AppError::Request("no property graph given (pass a graph name or write GRAPH_TABLE (graph MATCH ...))".into()))
-        }
+        (None, None) => Err(AppError::Request(
+            "no property graph given (pass a graph name or write GRAPH_TABLE (graph MATCH ...))".into(),
+        )),
     }
 }
 
 /// Parse, resolve and plan `query` (uncached).
-pub fn plan_query(repo: &dyn GraphCatalogRepository, graph: Option<&str>, query: &str, opts: &Options) -> Result<Plan, AppError> {
+pub fn plan_query(
+    repo: &dyn GraphCatalogRepository,
+    graph: Option<&str>,
+    query: &str,
+    opts: &Options,
+) -> Result<Plan, AppError> {
     let q = pgq_parser::parse_query(query)?;
     let name = target_graph(graph, q.graph.as_deref())?;
     let g = repo.load(&name)?;

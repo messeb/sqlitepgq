@@ -89,7 +89,12 @@ fn label_inference_and_disjunction() {
 
 #[test]
 fn columns_naming() {
-    let pl = plan_text(&school(), "MATCH (a:Student)-[k:Knows]->(b:Student) COLUMNS (a.id, b.id, a.name || '!' AS x, k)", &Options::default()).unwrap();
+    let pl = plan_text(
+        &school(),
+        "MATCH (a:Student)-[k:Knows]->(b:Student) COLUMNS (a.id, b.id, a.name || '!' AS x, k)",
+        &Options::default(),
+    )
+    .unwrap();
     let names: Vec<_> = pl.columns.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, vec!["id", "id_1", "x", "k"]);
     assert!(pl.columns[3].json);
@@ -106,7 +111,10 @@ fn quantified_cte_and_csr() {
     assert!(s.contains("pgq_bfs("), "{s}");
     assert!(s.contains("\"_q1\".len"), "{s}");
     let o = Options { engine: Engine::Cte, ..Default::default() };
-    let s = plan_text(&school(), "MATCH p = ANY SHORTEST (a:Student)-[k:Knows]->+(b:Student) COLUMNS (vertices(p))", &o).unwrap().sql;
+    let s =
+        plan_text(&school(), "MATCH p = ANY SHORTEST (a:Student)-[k:Knows]->+(b:Student) COLUMNS (vertices(p))", &o)
+            .unwrap()
+            .sql;
     assert!(s.contains("NOT EXISTS (SELECT 1 FROM json_each"), "{s}");
 }
 
@@ -121,7 +129,8 @@ fn errors() {
     assert!(plan_err("MATCH (a:Nope) COLUMNS (a.x)").contains("label Nope does not exist"));
     assert!(plan_err("MATCH (a:Student) COLUMNS (a.nope)").contains("never registered"));
     assert!(plan_err("MATCH (a:Student)-[k:Knows]->+(b) COLUMNS (k.since)").contains("quantified edge"));
-    assert!(plan_err("MATCH ALL SHORTEST (a:Student)-[k:Knows]->+(b)-[j:Knows]->+(c) COLUMNS (c.id)").contains("at most one quantified"));
+    assert!(plan_err("MATCH ALL SHORTEST (a:Student)-[k:Knows]->+(b)-[j:Knows]->+(c) COLUMNS (c.id)")
+        .contains("at most one quantified"));
     assert!(plan_err("MATCH ANY CHEAPEST (a:Student)-[k:Knows]->+(b) COLUMNS (b.id)").contains("no COST column"));
     assert!(plan_err("MATCH ANY 2 (a:Student)-[k:Knows]->(b) COLUMNS (b.id)").contains("needs a quantified edge"));
     let cte = Options { engine: Engine::Cte, ..Options::default() };
@@ -171,7 +180,12 @@ fn keyspace_reach_skips_destination_join() {
     assert!(s.contains("-- pgq:targets SELECT rowid FROM \"Student\"'"), "{s}");
     // backward step filters the arriving side (src)
     let s = q("MATCH (a:Student WHERE a.id = 1)<-[k:Knows]-{1,2}(b:Student) COLUMNS (b.id AS id)", &csr);
-    assert!(s.contains("\"k\".\"dst\" AS f, \"k\".\"src\" AS t") && s.contains("-- pgq:targets SELECT rowid FROM \"Student\"") && !s.contains("AS \"b\""), "{s}");
+    assert!(
+        s.contains("\"k\".\"dst\" AS f, \"k\".\"src\" AS t")
+            && s.contains("-- pgq:targets SELECT rowid FROM \"Student\"")
+            && !s.contains("AS \"b\""),
+        "{s}"
+    );
     // a non-key property (in COLUMNS or in the element WHERE) keeps the join
     for t in [
         "MATCH (a:Student WHERE a.id = 1)-[k:Knows]->{1,4}(b:Student) COLUMNS (b.name AS n)",
@@ -182,7 +196,8 @@ fn keyspace_reach_skips_destination_join() {
         assert!(s.contains("\"Student\" AS \"b\"") && !s.contains("pgq:targets"), "{t}: {s}");
     }
     // b reused elsewhere, or a non-rowid key, or the CTE engine: unchanged
-    let s = q("MATCH (a:Student WHERE a.id = 1)-[k:Knows]->{1,4}(b:Student)-[s:StudyAt]->(u) COLUMNS (b.id AS id)", &csr);
+    let s =
+        q("MATCH (a:Student WHERE a.id = 1)-[k:Knows]->{1,4}(b:Student)-[s:StudyAt]->(u) COLUMNS (b.id AS id)", &csr);
     assert!(s.contains("\"Student\" AS \"b\""), "{s}");
     let cte = Options { engine: Engine::Cte, ..Options::default() };
     let s = q("MATCH (a:Student WHERE a.id = 1)-[k:Knows]->{1,4}(b:Student) COLUMNS (b.id AS id)", &cte);

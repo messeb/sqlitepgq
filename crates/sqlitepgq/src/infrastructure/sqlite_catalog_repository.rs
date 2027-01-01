@@ -5,7 +5,9 @@
 //! versions; `ensure_schema` upgrades old catalogs in place.
 
 use super::storage;
-use pgq_catalog::{CatalogError, EdgeTable, GraphCatalogRepository, GraphName, GraphSummary, PropertyGraph, VertexTable, VertexTableId};
+use pgq_catalog::{
+    CatalogError, EdgeTable, GraphCatalogRepository, GraphName, GraphSummary, PropertyGraph, VertexTable, VertexTableId,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 
 type R<T> = Result<T, CatalogError>;
@@ -68,7 +70,8 @@ fn j<T: serde::Serialize>(v: &T) -> String {
 }
 
 fn pj<T: serde::de::DeserializeOwned>(s: &str) -> rusqlite::Result<T> {
-    serde_json::from_str(s).map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e)))
+    serde_json::from_str(s)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e)))
 }
 
 impl<'c> SqliteGraphCatalogRepository<'c> {
@@ -78,9 +81,11 @@ impl<'c> SqliteGraphCatalogRepository<'c> {
 
     fn catalog_exists(&self) -> R<bool> {
         self.conn
-            .query_row("SELECT count(*) FROM main.sqlite_master WHERE type = 'table' AND name = '_pgq_graph'", [], |r| {
-                r.get::<_, i64>(0)
-            })
+            .query_row(
+                "SELECT count(*) FROM main.sqlite_master WHERE type = 'table' AND name = '_pgq_graph'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
             .map(|n| n > 0)
             .map_err(storage)
     }
@@ -152,7 +157,8 @@ impl<'c> SqliteGraphCatalogRepository<'c> {
         let c = self.conn;
         let gname = g.name.as_str();
         self.bump_rev()?;
-        c.execute("INSERT INTO main._pgq_graph(name, ddl) VALUES (?1, ?2)", params![gname, ddl.trim()]).map_err(storage)?;
+        c.execute("INSERT INTO main._pgq_graph(name, ddl) VALUES (?1, ?2)", params![gname, ddl.trim()])
+            .map_err(storage)?;
         for (i, v) in g.vertices.iter().enumerate() {
             c.execute(
                 "INSERT INTO main._pgq_vertex(graph, ord, name, table_name, schema_name, label, key_cols, key_is_rowid, properties, discriminator)

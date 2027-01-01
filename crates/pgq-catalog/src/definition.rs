@@ -70,7 +70,10 @@ impl<'s> GraphDefinitionService<'s> {
         for d in &c.vertex_tables {
             let v = self.vertex(d)?;
             if vertices.iter().any(|x| x.name == v.name) {
-                return Err(CatalogError::DuplicateElementTable { kind: ElementKind::Vertex, name: v.name.to_string() });
+                return Err(CatalogError::DuplicateElementTable {
+                    kind: ElementKind::Vertex,
+                    name: v.name.to_string(),
+                });
             }
             vertices.push(v);
         }
@@ -105,8 +108,10 @@ impl<'s> GraphDefinitionService<'s> {
         if t.without_rowid {
             return Err(CatalogError::WithoutRowid { table: t.name.to_string() });
         }
-        let key_is_rowid =
-            pks.len() == 1 && key.len() == 1 && pks[0].name == key[0] && pks[0].decl_type.eq_ignore_ascii_case("INTEGER");
+        let key_is_rowid = pks.len() == 1
+            && key.len() == 1
+            && pks[0].name == key[0]
+            && pks[0].decl_type.eq_ignore_ascii_case("INTEGER");
         let properties = resolve_properties(&d.properties, &t)?;
         let name = ElementName::new(d.alias.clone().unwrap_or_else(|| d.table.clone()));
         let label = Label::new(d.label.clone().unwrap_or_else(|| name.to_string()));
@@ -128,7 +133,8 @@ impl<'s> GraphDefinitionService<'s> {
         let t = self.schema.table(schema.as_ref(), &d.table)?;
         let mut used = Vec::new();
         let (src, src_key, src_ref) = self.endpoint(schema.as_ref(), &t, &d.source, "SOURCE", vs, &mut used)?;
-        let (dst, dst_key, dst_ref) = self.endpoint(schema.as_ref(), &t, &d.destination, "DESTINATION", vs, &mut used)?;
+        let (dst, dst_key, dst_ref) =
+            self.endpoint(schema.as_ref(), &t, &d.destination, "DESTINATION", vs, &mut used)?;
         let properties = resolve_properties(&d.properties, &t)?;
         let name = ElementName::new(d.alias.clone().unwrap_or_else(|| d.table.clone()));
         let label = Label::new(d.label.clone().unwrap_or_else(|| name.to_string()));
@@ -136,7 +142,20 @@ impl<'s> GraphDefinitionService<'s> {
             Some(c) => Some(find_col(&t, c)?),
             None => None,
         };
-        Ok(EdgeTable { name, table: t.name, schema, label, src, src_key, src_ref, dst, dst_key, dst_ref, properties, cost })
+        Ok(EdgeTable {
+            name,
+            table: t.name,
+            schema,
+            label,
+            src,
+            src_key,
+            src_ref,
+            dst,
+            dst_key,
+            dst_ref,
+            properties,
+            cost,
+        })
     }
 
     #[allow(clippy::type_complexity)]

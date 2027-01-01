@@ -43,4 +43,3 @@ pub(crate) fn text_arg(ctx: &Context, i: usize, name: &str) -> Result<String> {
         _ => Err(user_err(format!("{name} must be text"))),
     }
 }
-

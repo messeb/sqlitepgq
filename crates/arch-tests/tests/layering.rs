@@ -70,7 +70,12 @@ fn scan(dirs: &[&str], forbidden: &[&str]) -> Vec<String> {
             for (i, line) in src.lines().enumerate() {
                 for w in forbidden {
                     if line.contains(w) {
-                        hits.push(format!("{}:{}: `{w}`: {}", f.strip_prefix(&root).unwrap().display(), i + 1, line.trim()));
+                        hits.push(format!(
+                            "{}:{}: `{w}`: {}",
+                            f.strip_prefix(&root).unwrap().display(),
+                            i + 1,
+                            line.trim()
+                        ));
                     }
                 }
             }

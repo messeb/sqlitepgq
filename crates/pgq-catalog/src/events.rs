@@ -35,9 +35,9 @@ impl DomainEvent {
     /// The graph a catalog event is about (`None` for data changes).
     pub fn graph(&self) -> Option<&GraphName> {
         match self {
-            DomainEvent::GraphCreated { graph } | DomainEvent::GraphReplaced { graph } | DomainEvent::GraphDropped { graph } => {
-                Some(graph)
-            }
+            DomainEvent::GraphCreated { graph }
+            | DomainEvent::GraphReplaced { graph }
+            | DomainEvent::GraphDropped { graph } => Some(graph),
             DomainEvent::DataChanged { .. } => None,
         }
     }

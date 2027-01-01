@@ -9,12 +9,71 @@ pub(crate) const PATH_FUNCS: &[&str] = &["path_length", "path_cost", "vertices",
 
 /// Words never treated as unqualified property names.
 pub(crate) const KEYWORDS: &[&str] = &[
-    "and", "or", "not", "null", "true", "false", "is", "in", "like", "glob", "regexp", "match", "between",
-    "case", "when", "then", "else", "end", "cast", "as", "integer", "int", "bigint", "real", "text", "blob",
-    "numeric", "varchar", "double", "float", "boolean", "date", "timestamp", "collate", "nocase", "rtrim",
-    "binary", "escape", "exists", "select", "from", "where", "distinct", "all", "current_date",
-    "current_time", "current_timestamp", "asc", "desc", "isnull", "notnull", "over", "partition", "by",
-    "order", "filter", "within", "group", "having", "limit", "offset", "union", "values", "with", "recursive",
+    "and",
+    "or",
+    "not",
+    "null",
+    "true",
+    "false",
+    "is",
+    "in",
+    "like",
+    "glob",
+    "regexp",
+    "match",
+    "between",
+    "case",
+    "when",
+    "then",
+    "else",
+    "end",
+    "cast",
+    "as",
+    "integer",
+    "int",
+    "bigint",
+    "real",
+    "text",
+    "blob",
+    "numeric",
+    "varchar",
+    "double",
+    "float",
+    "boolean",
+    "date",
+    "timestamp",
+    "collate",
+    "nocase",
+    "rtrim",
+    "binary",
+    "escape",
+    "exists",
+    "select",
+    "from",
+    "where",
+    "distinct",
+    "all",
+    "current_date",
+    "current_time",
+    "current_timestamp",
+    "asc",
+    "desc",
+    "isnull",
+    "notnull",
+    "over",
+    "partition",
+    "by",
+    "order",
+    "filter",
+    "within",
+    "group",
+    "having",
+    "limit",
+    "offset",
+    "union",
+    "values",
+    "with",
+    "recursive",
 ];
 
 pub(crate) fn is_keyword(s: &str) -> bool {
@@ -173,10 +232,7 @@ impl<'a> Scope<'a> {
                                 list_or_none(t.properties.iter().map(|p| p.name.to_string()))
                             ));
                         }
-                        err(format!(
-                            "variable {} of a quantified edge can only be referenced in its own WHERE",
-                            v.name
-                        ))
+                        err(format!("variable {} of a quantified edge can only be referenced in its own WHERE", v.name))
                     }
                 }
             }
@@ -248,7 +304,10 @@ impl<'a> Scope<'a> {
                             EdgeChoice::Fixed { table, .. } => {
                                 let occ = &self.b.edges[ei];
                                 let ea = self.b.vars[&occ.var].alias.clone();
-                                parts.push(format!("({})", edge_cost_expr(self.b, self.combo, ei, *table, &ea, self.qalias)?));
+                                parts.push(format!(
+                                    "({})",
+                                    edge_cost_expr(self.b, self.combo, ei, *table, &ea, self.qalias)?
+                                ));
                             }
                             EdgeChoice::Quant { .. } => unreachable!(),
                         },
@@ -329,7 +388,8 @@ impl<'a> Scope<'a> {
                         if !self.paths {
                             return err(format!(
                                 "{}({}) can only be used in the COLUMNS clause or the WHERE after the pattern",
-                                func, toks[i + 2].text
+                                func,
+                                toks[i + 2].text
                             ));
                         }
                         piece = Some(self.path_fn(&func, &arg)?);
@@ -338,7 +398,11 @@ impl<'a> Scope<'a> {
                         piece = Some(self.element_id(&arg)?);
                         consumed = 4;
                     } else if func != "element_id" && self.b.vars.contains_key(&arg) {
-                        return err(format!("{}() expects a path variable, but {} is an element", func, toks[i + 2].text));
+                        return err(format!(
+                            "{}() expects a path variable, but {} is an element",
+                            func,
+                            toks[i + 2].text
+                        ));
                     }
                 } else if !next_is_dot && !next_is_lparen {
                     if self.visible(&key) && (t.kind == TokKind::QuotedIdent || !is_keyword(&t.text)) {

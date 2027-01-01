@@ -33,7 +33,10 @@ impl RawStmt {
         let mut stmt = ptr::null_mut();
         let rc = unsafe { ffi::sqlite3_prepare_v2(db, c.as_ptr(), -1, &mut stmt, ptr::null_mut()) };
         if rc != ffi::SQLITE_OK {
-            return Err(Error::ModuleError(format!("sqlitepgq: generated SQL failed to prepare: {}\n{sql}", errmsg(db))));
+            return Err(Error::ModuleError(format!(
+                "sqlitepgq: generated SQL failed to prepare: {}\n{sql}",
+                errmsg(db)
+            )));
         }
         let ncols = unsafe { ffi::sqlite3_column_count(stmt) } as usize;
         Ok(RawStmt { db, stmt, ncols })
@@ -57,9 +60,13 @@ impl RawStmt {
                     s.len() as c_int,
                     ffi::SQLITE_TRANSIENT(),
                 ),
-                Value::Blob(b) => {
-                    ffi::sqlite3_bind_blob(self.stmt, i, b.as_ptr() as *const _, b.len() as c_int, ffi::SQLITE_TRANSIENT())
-                }
+                Value::Blob(b) => ffi::sqlite3_bind_blob(
+                    self.stmt,
+                    i,
+                    b.as_ptr() as *const _,
+                    b.len() as c_int,
+                    ffi::SQLITE_TRANSIENT(),
+                ),
             }
         };
         if rc != ffi::SQLITE_OK {
