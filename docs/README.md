@@ -3,6 +3,7 @@
 ## Using SQLitePGQ
 
 - [Installation](installation.md): build, load and troubleshoot the extension
+- [Docker](docker.md): try it in a shell or with TablePlus
 - [SQL reference](sql-reference.md): all functions and tables, with examples
 - [Feature matrix](features.md): what is supported, partial or missing
 - [Query semantics](semantics.md): walks, selectors, modes, costs

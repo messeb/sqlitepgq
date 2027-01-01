@@ -64,6 +64,23 @@ jobs:
         env:
           FUZZ_N: "500"
 
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the test image
+        run: docker build -t sqlitepgq .
+      - name: Query the demo graph in the shell
+        run: echo "SELECT name FROM pgq_graphs;" | docker run --rm -i sqlitepgq pgq-shell | grep social
+      - name: Query the server
+        run: |
+          docker run -d -p 127.0.0.1:8090:8080 sqlitepgq
+          curl -sS --fail --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8090/v2/pipeline \
+            -H 'Content-Type: application/json' \
+            -d '{"requests":[{"type":"execute","stmt":{"sql":"SELECT pgq_version() AS v"}},{"type":"close"}]}' \
+            | grep '"type":"ok"'
+
   dependencies:
     runs-on: ubuntu-latest
     timeout-minutes: 10

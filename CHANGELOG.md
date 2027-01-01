@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Per-connection plan and CSR caches
 - Differential tests against DuckDB + DuckPGQ and a brute-force path oracle
 - CI, dependency checks and community files
+- Docker image for testing, with a `sqlite3` shell and a libSQL server
 
 ### Changed
 
