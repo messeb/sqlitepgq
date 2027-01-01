@@ -7,12 +7,12 @@ For other platforms, or if there is no release yet, build from source.
 ## Requirements
 
 - [rustup](https://rustup.rs). It installs the toolchain from `rust-toolchain.toml` by itself.
-- A SQLite that can load extensions:
+- SQLite 3.45.3 or newer that can load extensions:
 
 | Platform | SQLite CLI |
 | --- | --- |
 | macOS | `brew install sqlite`, then use `$(brew --prefix sqlite)/bin/sqlite3`. The built-in `/usr/bin/sqlite3` cannot load extensions. |
-| Debian, Ubuntu | `sudo apt install sqlite3` |
+| Debian 13, Ubuntu 26.04 or newer | `sudo apt install sqlite3`. The packages of older releases, including Ubuntu 24.04, are too old. |
 
 ## Build
 
@@ -59,5 +59,6 @@ The extension is loaded per connection, so load it each time you open the databa
 | Message | Cause |
 | --- | --- |
 | `unknown command or invalid arguments: "load"` | The CLI was built without extension loading. On macOS, use Homebrew's `sqlite3`. |
+| `sqlitepgq needs SQLite 3.45.3 or newer` | Use a newer `sqlite3`, or the [Docker image](docker.md). |
 | `no such function: pgq_create_graph` | The extension is not loaded on this connection. |
 | `unsafe use of virtual table` | A graph query was used in a view or trigger. Run it directly. |

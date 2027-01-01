@@ -64,18 +64,21 @@ jobs:
           cache: false
       - name: Build
         run: cargo build --release --locked -p sqlitepgq
-      - name: Install sqlite3
+      - name: Load the library on macOS
+        if: runner.os == 'macOS'
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew install sqlite
-            echo "$(brew --prefix sqlite)/bin" >> "$GITHUB_PATH"
-          else
-            sudo apt-get update && sudo apt-get install -y sqlite3
-          fi
-      - name: Load the library
-        run: |
-          loaded=$(sqlite3 :memory: ".load ./target/release/libsqlitepgq" "SELECT pgq_version();")
+          brew install sqlite
+          loaded=$("$(brew --prefix sqlite)/bin/sqlite3" :memory: ".load ./target/release/libsqlitepgq" "SELECT pgq_version();")
           test "$loaded" = "$VERSION"
+      - name: Load the library on Linux
+        if: runner.os == 'Linux'
+        run: |
+          load='apt-get -qq update >/dev/null && apt-get -qq install -y sqlite3 >/dev/null 2>&1 && sqlite3 :memory: ".load /lib/pgq/libsqlitepgq" "SELECT pgq_version();" 2>&1'
+          loaded=$(docker run --rm -v "$PWD/target/release:/lib/pgq:ro" ubuntu:26.04 sh -c "$load")
+          test "$loaded" = "$VERSION"
+          # SQLite 3.37: must be refused with a message, not crash
+          refused=$(docker run --rm -v "$PWD/target/release:/lib/pgq:ro" ubuntu:22.04 sh -c "$load" || true)
+          echo "$refused" | grep 'needs SQLite'
       - name: Package
         run: |
           mkdir "$NAME"

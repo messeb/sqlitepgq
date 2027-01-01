@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Wrong or missing rows with filters on `graph_table` under other collations, and with negative rowids in paths over several vertex tables
 - Stale `csr` results after another connection changed an attached database
 - A transaction left open when `pgq_create_graph` hit a busy database
-- Process crash when a `graph_table` read itself
+- Process crash when a `graph_table` read itself, and when the extension was loaded into a SQLite older than 3.45.3
 - `pgq_cache_stats()` and `pgq_describe_graph()` failed on strict SQLite builds such as Ubuntu's
 
 ### Security

@@ -22,7 +22,7 @@ The syntax follows [DuckPGQ](https://duckpgq.org/documentation/sql_pgq/), and th
 
 ## Install
 
-You need [rustup](https://rustup.rs) and a `sqlite3` that can load extensions. On macOS, run `brew install sqlite`, because the built-in one cannot.
+You need [rustup](https://rustup.rs) and SQLite 3.45.3 or newer that can load extensions. On macOS, run `brew install sqlite`, because the built-in one cannot.
 
 ```sh
 git clone https://github.com/messeb/sqlitepgq.git

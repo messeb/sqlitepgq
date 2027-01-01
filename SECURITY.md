@@ -9,9 +9,9 @@
 
 ## Reporting a vulnerability
 
-This repository is private, so GitHub Private Vulnerability Reporting is not available. Contact the maintainer, [@messeb](https://github.com/messeb), directly. Include a description, steps to reproduce, and the potential impact. Do not include real database contents.
+**Do not open a public issue for a security problem.**
 
-If the repository becomes public, enable Private Vulnerability Reporting and update this section.
+Use [GitHub Private Vulnerability Reporting](https://github.com/messeb/sqlitepgq/security/advisories/new). If the form is not available, contact the maintainer, [@messeb](https://github.com/messeb), directly. Include a description, steps to reproduce, and the potential impact. Do not include real database contents.
 
 ## Scope notes
 
