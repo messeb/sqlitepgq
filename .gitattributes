@@ -1,0 +1,15 @@
+# Auto-detect text files and normalize line endings
+* text=auto eol=lf
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.db binary
+
+# Linguist
+Cargo.lock linguist-generated
+docs/** linguist-documentation
+*.pgq linguist-language=SQL
+
+# Exclude from `git archive` downloads
+/.github/ export-ignore
