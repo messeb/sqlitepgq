@@ -1,6 +1,6 @@
 # PLAN – SQLitePGQ: SQL/PGQ graph queries for SQLite
 
-Based on `RESEARCH.md`. Goal: a loadable SQLite extension, written in Rust, that brings DuckPGQ-style property-graph queries (SQL/PGQ, ISO/IEC 9075-16) to SQLite. The graph is defined over existing tables, so no data is copied.
+Based on [research.md](research.md). Goal: a loadable SQLite extension, written in Rust, that brings DuckPGQ-style property-graph queries (SQL/PGQ, ISO/IEC 9075-16) to SQLite. The graph is defined over existing tables, so no data is copied.
 
 ## 1. Scope
 

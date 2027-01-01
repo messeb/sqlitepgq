@@ -7,8 +7,8 @@ Crate: `crates/sqlitepgq` (cdylib + rlib). Responsibility: make the domain avail
 | Layer | Module | May use `rusqlite` | Contents |
 |--|--|--|--|
 | application | `application/` | no | `CatalogService` (create / drop / execute DDL / describe / list), `QueryService` (resolve graph name, load graph, plan), `EngineSetting` (parse/format engine names), `AppError` |
-| infrastructure | `infrastructure/` | yes | `SqliteGraphCatalogRepository` (the `_pgq_*` tables incl. `_pgq_meta`, schema upgrade, savepoints, `validity()`), `SqliteSchemaIntrospector` (`pragma_table_info`, `pragma_foreign_key_list`, `sqlite_master`, dangling-edge check), `ConnStateInvalidator` + `host_event_bus(&st)` (event wiring), after R4 also `conn.rs` (`ConnState`), `csr_cache.rs` and `stream.rs` |
-| interface | `interface/` | yes | `functions.rs` (scalar functions), `vtabs.rs` (`graph_table_json`, `graph_table`, `pgq_graphs`, `pgq_bfs`), `ffi.rs` (panic guard, `user_err`, argument helpers), entry points in `lib.rs` |
+| infrastructure | `infrastructure/` | yes | `SqliteGraphCatalogRepository` (the `_pgq_*` tables incl. `_pgq_meta`, schema upgrade, savepoints, `validity()`), `SqliteSchemaIntrospector` (`pragma_table_info`, `pragma_foreign_key_list`, `sqlite_master`, dangling-edge check), `ConnStateInvalidator` + `host_event_bus(&st)` (event wiring), `conn_state.rs` (`ConnState`), `csr_cache.rs` and `stream.rs` |
+| interface | `interface/` | yes | `functions.rs` (scalar functions), `vtabs.rs` (`graph_table_json`, `graph_table`, `pgq_graphs`, `pgq_bfs`, `pgq_paths`), `ffi.rs` (panic guard, `user_err`, argument helpers), `entry.rs` (extension entry points) |
 
 ## Aggregates and repositories
 

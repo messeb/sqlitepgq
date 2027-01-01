@@ -65,13 +65,13 @@ Status: **yes** = implemented and tested. **partial** = works, with the limits n
 |--|--|--|
 | Fixed patterns as join SQL (uses SQLite's planner and indexes) | yes | |
 | `WITH RECURSIVE` engine (`cte`) | yes | Polynomial when no path list is needed; exponential with `vertices`/`edges` on dense graphs |
-| Native CSR BFS engine (`csr`, `pgq_bfs`) | yes | Cached per connection and edge query; invalidated by data or schema changes |
+| Native CSR BFS engine (`csr`, `pgq_bfs`) | yes | Cached per connection and edge query; invalidated by data or schema changes, including attached databases |
 | Key-space CSR plan (destination used only by its rowid key) | yes | Skips the join back to the vertex table; same results as the join, including after DML that leaves dangling edge keys |
 | Native path selectors / modes / Dijkstra (`csr`, `pgq_paths`) | yes | Used for all selectors, modes and costs under `auto` |
 | Engine choice `auto`/`cte`/`csr` | yes | Per connection: `pgq_engine()` or `pgq_config('engine', ..)`, seeded from `SQLITEPGQ_ENGINE`; per query via the third argument / `engine =` |
-| `graph_table` vtab constraint pushdown (`=`, `<`, `<=`, `>`, `>=`, `<>`, `IS`, `LIKE`, `GLOB`) | yes | SQLite re-checks; pushdown is an optimization |
+| `graph_table` vtab constraint pushdown (`=`, `<`, `<=`, `>`, `>=`, `<>`, `IS`, `LIKE`, `GLOB`) | yes | Only for comparisons with the `BINARY` collation; SQLite evaluates the others itself |
 | Panic safety (`catch_unwind` on all callbacks) | yes | |
-| Plan cache | yes | Per connection, LRU of 256, key (graph, query, engine), validated by `schema_version` plus the catalog revision; `pgq_cache_stats()`, `pgq_cache_clear()` |
+| Plan cache | yes | Per connection, up to 256 plans, oldest dropped first, key (graph, query, engine), validated by `schema_version` plus the catalog revision; `pgq_cache_stats()`, `pgq_cache_clear()` |
 | Streaming results | yes | `graph_table_json` / `graph_table` step the generated statement in `xNext`, so `LIMIT` stops early. A single-source CSR search, or a CTE recursion plus its aggregation, completes before its first row. |
 | Transaction safety of caches | yes | Plans and CSR graphs built inside an open transaction are not cached |
 | Writes through the graph | no | Write to the base tables |

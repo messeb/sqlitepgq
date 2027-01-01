@@ -6,6 +6,7 @@ members = ["crates/pgq-parser", "crates/pgq-catalog", "crates/pgq-planner", "cra
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/messeb/sqlitepgq"
 
 [profile.release]
 panic = "unwind"

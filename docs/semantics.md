@@ -1,0 +1,8 @@
+# Query semantics
+
+- Walk semantics (the DuckPGQ default). A quantified edge without a selector or mode returns one row per distinct (source, destination) pair. Its `path_length` is the shortest qualifying walk. `{0,m}`, `{,m}` and `*` include the source itself at length 0.
+- Selectors apply per (source, destination) pair of the quantified edge. `ANY`, `ANY SHORTEST` and `ANY CHEAPEST` give one row per pair. `ALL SHORTEST`, `SHORTEST k`, `SHORTEST k GROUPS`, `ANY k`, `ALL CHEAPEST`, `CHEAPEST k` and `ALL` give one row per path. A non-`WALK` mode without a selector returns all paths of that mode, as a bag. Ties among equal paths are broken arbitrarily. `CHEAPEST` orders by the sum of edge costs, then by length.
+- A pattern with a selector or a non-`WALK` mode may contain at most one quantified edge. The mode applies within that edge's path, and also among the pattern's fixed edges and its named vertices (pairwise distinct). It does not apply between interior vertices of the quantified path and the other fixed elements. Selectors other than `ALL`, `ALL SHORTEST` and `SHORTEST k GROUPS` need a quantified edge (write `{1,1}` for a single hop).
+- Costs come from the edge pattern's `COST expr`, or else from the edge table's DDL `COST column`. They must be numeric, finite and `>= 0`, otherwise the query fails. `path_cost(p)` sums the costs along `p`. Without any cost source, it is an error. An undirected step traverses a self-loop once.
+- `vertices(p)` and `edges(p)` return JSON arrays of SQLite rowids. SQLite rowids are 1-based, where DuckDB's are 0-based. `element_id(v)` returns `{"label":..,"rowid":..}`.
+- Vertex tables need a primary key or a declared reference. `WITHOUT ROWID` tables are not supported as graph elements.

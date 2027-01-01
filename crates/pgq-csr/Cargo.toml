@@ -1,8 +1,10 @@
 [package]
 name = "pgq-csr"
-version = "0.1.0"
-edition = "2021"
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
 description = "Compressed sparse row adjacency, BFS and shortest path for SQLitePGQ (pure Rust)"
 
 [lib]

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="240" viewBox="0 0 1280 240" font-family="'DejaVu Sans', Verdana, sans-serif">
+  <rect width="1280" height="240" rx="12" fill="#161B22"/>
+  <rect x="40" y="62" width="8" height="116" fill="#E2001A"/>
+  <text x="76" y="118" font-size="60" font-weight="700" fill="#FFFFFF">SQLitePGQ</text>
+  <text x="76" y="168" font-size="27" fill="#C9D1D9">Graph queries over your existing SQLite tables</text>
+  <g stroke="#C9D1D9" stroke-width="3">
+    <path d="M900 130 985 70M985 70 1090 74M1090 74 1185 110M1090 74 1095 172" fill="none"/>
+    <path d="M900 130 985 180 1095 172 1185 110" stroke="#E2001A" stroke-width="7" fill="none"/>
+    <g fill="#2A3038">
+      <circle cx="985" cy="70" r="19"/><circle cx="1090" cy="74" r="19"/>
+      <circle cx="985" cy="180" r="21"/><circle cx="1095" cy="172" r="21"/>
+    </g>
+    <g fill="#E2001A"><circle cx="900" cy="130" r="26"/><circle cx="1185" cy="110" r="26"/></g>
+  </g>
+</svg>

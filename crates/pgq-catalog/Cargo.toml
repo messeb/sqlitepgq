@@ -3,6 +3,8 @@ name = "pgq-catalog"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish = false
 description = "Graph Catalog bounded context of SQLitePGQ: property-graph model, definition rules, repository and event ports (no SQLite)"
 
 [dependencies]

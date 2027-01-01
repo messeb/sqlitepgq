@@ -76,4 +76,4 @@ Wiring into the extension: core_extension_builder.
   the `PathSpec`/`Selector` orchestrator used by `pgq_paths`.
 - Tests: 9 unit + 8 BFS proptests + 6 path proptests vs brute force + 8 hand-made path tests; clippy clean.
 - Benchmarks: bench/results.md "Phase 2".
-- Follow-ups: key-space `pgq_bfs` to skip the destination join (plans/core.md §6), a target heuristic for ALL CHEAPEST with bounded length.
+- Follow-ups: key-space `pgq_bfs` to skip the destination join (phase2-core.md §6), a target heuristic for ALL CHEAPEST with bounded length.

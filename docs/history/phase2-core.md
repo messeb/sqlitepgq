@@ -1,6 +1,6 @@
 # Phase 2 plan: core extension (parser, planner, sqlitepgq)
 
-Owner: core_extension_builder. pgq-csr algorithms: csr_bench_builder (API in `plans/csr.md`). Tests: test_harness_builder. Code structure: coordinate with ddd_architect before moving files.
+Owner: core_extension_builder. pgq-csr algorithms: csr_bench_builder (API in `phase2-csr.md`). Tests: test_harness_builder. Code structure: coordinate with ddd_architect before moving files.
 
 ## 1. Surface syntax
 

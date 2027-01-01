@@ -13,12 +13,14 @@
 //! | `pgq_to_sql(graph, query [, engine])` | scalar, returns the generated SQL |
 //! | `pgq_describe_graph(graph)` | scalar, resolved catalog as JSON |
 //! | `pgq_engine([engine])` | scalar, get/set the quantifier engine (`auto`/`cte`/`csr`) |
+//! | `pgq_config(key [, value])` | scalar, per-connection settings (`engine`, `max_paths`) |
+//! | `pgq_cache_stats()`, `pgq_cache_clear()` | scalar, inspect and drop the caches |
 //! | `pgq_graphs` | eponymous virtual table listing graphs |
 //! | `graph_table_json(graph, query)` | table-valued function, one JSON object per row |
 //! | `graph_table` | virtual table module with real columns from `COLUMNS (...)` |
 //! | `pgq_bfs(edge_sql, source, min, max, paths, k)` | table-valued function, native CSR BFS |
+//! | `pgq_paths(edge_sql, source, ...)` | table-valued function, native path selectors and modes |
 //! | `pgq_path(...)`, `pgq_path_tail(..)`, `pgq_interleave(..)` | internal helpers |
-
 //!
 //! ## Layers (see `docs/ddd/layering.md`)
 //!

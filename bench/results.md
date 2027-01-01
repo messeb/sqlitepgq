@@ -239,7 +239,7 @@ The json gap at 4 hops is still 3.0x, below the 5x target. Profile of one start 
 
 The search accounts for 7% of the time. The per-row join back to `person` (11.5k random rowid seeks, about 1.6 ms)
 is the single largest cost. JSON building and parsing add about 3 ms, and the CTE pays that too, which caps the ratio.
-Known opportunity (agreed with core and recorded in `plans/core.md` §6, to be scheduled after the DDD refactor): when the destination vertex is only referenced by its key column (`b.id`), run
+Known opportunity (agreed with core and recorded in `docs/history/phase2-core.md` §6, to be scheduled after the DDD refactor): when the destination vertex is only referenced by its key column (`b.id`), run
 `pgq_bfs` in key space, with edge SQL `... WHERE src IN (SELECT id FROM person) AND dst IN (SELECT id FROM person)`
 evaluated once at CSR build time and then cached. Then `d AS id` is output with no join. The estimate is about
 0.35 ms + JSON, about 8–10x end to end. The conditions agreed with core: the destination is used only by its key, there is no element

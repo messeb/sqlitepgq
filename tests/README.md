@@ -7,7 +7,7 @@
 - `difftest.py` – runs each case on DuckDB+duckpgq and SQLite+sqlitepgq, compares sorted result sets, writes `REPORT.md`
 
 ```sh
-python3 -m venv tests/.venv && tests/.venv/bin/pip install duckdb
+python3 -m venv tests/.venv && tests/.venv/bin/pip install -r tests/requirements.txt
 cargo build --release            # produces target/release/libsqlitepgq.dylib
 tests/.venv/bin/python tests/difftest.py [-v] [--filter q0] [--ext path/to/lib]
 ```

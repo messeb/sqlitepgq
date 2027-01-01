@@ -6,7 +6,7 @@
 #   fuzz2.py        phase-2: grammar-aware differential fuzzing of selectors / modes / cheapest paths
 set -u
 cd "$(dirname "$0")"
-[ -x .venv/bin/python ] || { python3 -m venv .venv && .venv/bin/pip install -q duckdb networkx; }
+[ -x .venv/bin/python ] || { python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt; }
 # shared machine: every heavy step runs under /tmp/pgq-heavy.lock (one heavy job at a time);
 # memory guards live in the harness (PRAGMA hard_heap_limit, pgq max_paths, row cap, oracle budgets)
 H=./heavy.sh
