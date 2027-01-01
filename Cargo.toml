@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/pgq-parser", "crates/pgq-catalog", "crates/pgq-planner", "crates/pgq-csr", "crates/sqlitepgq", "crates/arch-tests"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"

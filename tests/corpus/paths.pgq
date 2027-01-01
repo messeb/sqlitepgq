@@ -1,0 +1,198 @@
+-- Phase-2 corpus: path selectors and path modes. Oracle: tests/pathoracle.py (brute force),
+-- because released duckpgq rejects ALL SHORTEST / SHORTEST k / ANY k / TRAIL / ACYCLIC / SIMPLE.
+-- Headers: -- oracle: brute, -- spec: <json, see pathoracle.py>.
+
+-- name: p01_all_shortest_jan
+-- graph: snb
+-- tags: all-shortest, plus
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ALL SHORTEST"}
+MATCH p = ALL SHORTEST (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p02_all_shortest_ties_weighted
+-- graph: wgraph
+-- tags: all-shortest, ties, parallel-edges
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ALL SHORTEST"}
+-- note: parallel C->G edges give two shortest A->G paths
+MATCH p = ALL SHORTEST (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p03_all_shortest_undirected
+-- graph: snb
+-- tags: all-shortest, direction-any, bounded
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id IN (5, 8)", "dir": "any", "min": 1, "max": 3, "mode": "WALK", "sel": "ALL SHORTEST"}
+MATCH p = ALL SHORTEST (a:Person WHERE a.id IN (5, 8))-[k:Knows]-{1,3}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p04_all_shortest_rnd_pairs
+-- graph: rnd
+-- tags: all-shortest, all-pairs, multigraph
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Node", "key": "id", "e": "Link", "es": "s", "ed": "d", "src": "val < 40", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ALL SHORTEST"}
+MATCH p = ALL SHORTEST (a:N WHERE a.val < 40)-[l:L]->+(b:N)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len)
+
+-- name: p05_all_shortest_min2
+-- graph: wgraph
+-- tags: all-shortest, lower-bound
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 2, "max": 4, "mode": "WALK", "sel": "ALL SHORTEST"}
+MATCH p = ALL SHORTEST (a:City WHERE a.id = 1)-[r:Road]->{2,4}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p06_shortest_2
+-- graph: snb
+-- tags: shortest-k
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "SHORTEST k", "k": 2}
+MATCH p = SHORTEST 2 (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p07_shortest_3_weighted
+-- graph: wgraph
+-- tags: shortest-k, cycle
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": 6, "mode": "WALK", "sel": "SHORTEST k", "k": 3}
+MATCH p = SHORTEST 3 (a:City WHERE a.id = 1)-[r:Road]->{1,6}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p08_shortest_1_eq_any_shortest
+-- graph: snb
+-- tags: shortest-k
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "SHORTEST k", "k": 1}
+MATCH p = SHORTEST 1 (a:Person)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p09_shortest_2_trail
+-- graph: wgraph
+-- tags: shortest-k, trail
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "TRAIL", "sel": "SHORTEST k", "k": 2}
+MATCH p = SHORTEST 2 TRAIL (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p10_any_2
+-- graph: snb
+-- tags: any-k
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 1", "dir": "out", "min": 1, "max": 4, "mode": "WALK", "sel": "ANY k", "k": 2}
+MATCH p = ANY 2 (a:Person WHERE a.id = 1)-[k:Knows]->{1,4}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p11_any_acyclic
+-- graph: wgraph
+-- tags: any, acyclic
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "ACYCLIC", "sel": "ANY"}
+MATCH p = ANY ACYCLIC (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p12_any_3_simple_undirected
+-- graph: snb
+-- tags: any-k, simple, direction-any
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 2", "dir": "any", "min": 1, "max": 4, "mode": "SIMPLE", "sel": "ANY k", "k": 3}
+MATCH p = ANY 3 SIMPLE (a:Person WHERE a.id = 2)-[k:Knows]-{1,4}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p13_trail_all
+-- graph: wgraph
+-- tags: trail, all-paths
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dst": "id IN (4, 7, 1)", "dir": "out", "min": 1, "max": null, "mode": "TRAIL", "sel": "ALL"}
+-- note: TRAIL terminates without an upper bound
+MATCH p = TRAIL (a:City WHERE a.id = 1)-[r:Road]->+(b:City WHERE b.id IN (4, 7, 1))
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p14_acyclic_all
+-- graph: snb
+-- tags: acyclic, all-paths
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "ACYCLIC", "sel": "ALL"}
+MATCH p = ACYCLIC (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p15_simple_all_cycles
+-- graph: snb
+-- tags: simple, all-paths, cycle
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "1", "dst": "1", "dir": "out", "min": 1, "max": null, "mode": "SIMPLE", "sel": "ALL"}
+-- note: SIMPLE allows first = last vertex (closed cycles)
+MATCH p = SIMPLE (a:Person)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p16_trail_undirected_bounded
+-- graph: school
+-- tags: trail, direction-any
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Student", "key": "id", "e": "know", "es": "src", "ed": "dst", "src": "name = 'Ana'", "dir": "any", "min": 1, "max": 4, "mode": "TRAIL", "sel": "ALL"}
+MATCH p = TRAIL (a:Student WHERE a.name = 'Ana')-[k:Knows]-{1,4}(b:Student)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p17_acyclic_edge_where
+-- graph: wgraph
+-- tags: acyclic, element-where
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "ACYCLIC", "sel": "ALL", "ew": "w < 5"}
+MATCH p = ACYCLIC (a:City WHERE a.id = 1)-[r:Road WHERE r.w < 5]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p18_trail_rnd_bounded
+-- graph: rnd
+-- tags: trail, multigraph, self-loop
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Node", "key": "id", "e": "Link", "es": "s", "ed": "d", "src": "id IN (5, 7)", "dir": "out", "min": 1, "max": 4, "mode": "TRAIL", "sel": "ALL"}
+MATCH p = TRAIL (a:N WHERE a.id IN (5, 7))-[l:L]->{1,4}(b:N)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, edges(p) AS e)
+
+-- name: p19_any_shortest_trail
+-- graph: wgraph
+-- tags: any-shortest, trail, lower-bound
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 4", "dir": "out", "min": 2, "max": null, "mode": "TRAIL", "sel": "ANY SHORTEST"}
+-- note: D->F->D is a TRAIL of length 2; D->F->D->F is not
+MATCH p = ANY SHORTEST TRAIL (a:City WHERE a.id = 4)-[r:Road]->{2,}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p20_all_shortest_acyclic_min
+-- graph: snb
+-- tags: all-shortest, acyclic, lower-bound
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 1", "dir": "out", "min": 2, "max": null, "mode": "ACYCLIC", "sel": "ALL SHORTEST"}
+-- note: ACYCLIC forbids Jan->Otto->Jan
+MATCH p = ALL SHORTEST ACYCLIC (a:Person WHERE a.id = 1)-[k:Knows]->{2,}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: p21_walk_explicit_pairs
+-- graph: snb
+-- tags: walk, pairs
+-- source: SQL/PGQ path search prefixes (ISO/IEC 9075-16), PF (Path modes and search prefixes)
+-- oracle: brute
+-- spec: {"v": "Person", "key": "id", "e": "Person_knows_person", "es": "person1id", "ed": "person2id", "src": "id = 4", "dir": "out", "min": 1, "max": 3, "mode": "WALK", "sel": "PAIRS"}
+-- note: explicit WALK = default semantics (one row per pair, like phase 1)
+MATCH p = WALK (a:Person WHERE a.id = 4)-[k:Knows]->{1,3}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len)

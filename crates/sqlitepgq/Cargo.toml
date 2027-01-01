@@ -1,0 +1,22 @@
+[package]
+name = "sqlitepgq"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["loadable"]
+loadable = ["rusqlite/loadable_extension"]
+static = ["rusqlite/bundled"]
+
+[dependencies]
+pgq-parser = { path = "../pgq-parser" }
+pgq-catalog = { path = "../pgq-catalog" }
+pgq-planner = { path = "../pgq-planner" }
+pgq-csr = { path = "../pgq-csr" }
+rusqlite = { version = "0.44", features = ["functions", "vtab"] }
+serde = "1"
+serde_json = "1"

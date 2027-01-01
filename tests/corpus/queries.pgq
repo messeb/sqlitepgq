@@ -1,0 +1,550 @@
+-- Differential test corpus for SQLitePGQ vs DuckDB+DuckPGQ.
+-- Each case: header lines "-- name:", "-- graph:", "-- tags:", "-- source:" (optional "-- note:"),
+-- followed by the pattern text that goes inside GRAPH_TABLE (<graph> ...).
+-- Docs: SP=https://duckpgq.org/documentation/sql_pgq/  PM=https://duckpgq.org/documentation/pattern_matching/
+--       PF=https://duckpgq.org/documentation/path_finding/
+-- "-- ref-query: <text>" = run this on DuckPGQ instead (for SQLitePGQ extensions beyond DuckPGQ).
+-- "-- expect-error: true" = both engines must reject the query.
+-- "-- expect: <json rows>" = oracle from the docs/hand computation, used when the released duckpgq rejects the case.
+-- Path functions that expose rowids (vertices(p), edges(p), element_id) are avoided: rowids differ
+-- between DuckDB (0-based) and SQLite (1-based) by design. ANY SHORTEST only checks endpoints + length.
+
+-- name: f01_jan_friends
+-- graph: snb
+-- tags: fixed, label, element-where
+-- source: SP (Pattern matching queries)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->(b:Person)
+COLUMNS (b.firstName AS firstName)
+
+-- name: f02_all_edges
+-- graph: snb
+-- tags: fixed, label
+-- source: SP
+MATCH (a:Person)-[k:Knows]->(b:Person)
+COLUMNS (a.id AS src, b.id AS dst)
+
+-- name: f03_edge_properties
+-- graph: snb
+-- tags: fixed, edge-props
+-- source: PM (Filtering on the whole pattern)
+MATCH (a:Person)-[k:Knows]->(b:Person)
+COLUMNS (a.firstName AS a, b.firstName AS b, k.creationDate AS creationDate, k.weight AS w)
+
+-- name: f04_pattern_where
+-- graph: snb
+-- tags: fixed, where
+-- source: PM (Filtering on the whole pattern)
+MATCH (a:Person)-[k:Knows]->(b:Person)
+WHERE a.firstName = 'Jan' AND b.firstName <> 'Ali'
+COLUMNS (b.firstName AS firstName, k.creationDate AS creationDate)
+
+-- name: f05_edge_element_where
+-- graph: snb
+-- tags: fixed, element-where, edge
+-- source: PM (Element syntax)
+MATCH (a:Person)-[k:Knows WHERE k.creationDate > '2012-01-01']->(b:Person)
+COLUMNS (a.id AS src, b.id AS dst)
+
+-- name: f06_two_hop_chain
+-- graph: snb
+-- tags: fixed, chain
+-- source: PM (Longer and multiple patterns)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->(b:Person)-[k2:Knows]->(c:Person)
+COLUMNS (b.firstName AS friend, c.firstName AS friend_of_friend)
+
+-- name: f07_two_hop_comma
+-- graph: snb
+-- tags: fixed, multi-pattern
+-- source: PM (Longer and multiple patterns)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->(b:Person),
+      (b:Person)-[k2:Knows]->(c:Person)
+COLUMNS (b.firstName AS friend, c.firstName AS friend_of_friend)
+
+-- name: f08_left_directed
+-- graph: snb
+-- tags: fixed, direction-left
+-- source: PM (Edge directions)
+MATCH (a:Person WHERE a.firstName = 'Jan')<-[k:Knows]-(b:Person)
+COLUMNS (b.firstName AS firstName)
+
+-- name: f09_any_direction
+-- graph: snb
+-- tags: fixed, direction-any
+-- source: PM (Edge directions)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]-(b:Person)
+COLUMNS (b.firstName AS firstName)
+
+-- name: f10_both_directions
+-- graph: snb
+-- tags: fixed, direction-both
+-- source: PM (Edge directions)
+MATCH (a:Person)<-[k:Knows]->(b:Person)
+COLUMNS (a.firstName AS a, b.firstName AS b)
+
+-- name: f11_anonymous_elements
+-- graph: snb
+-- tags: fixed, anonymous
+-- source: PM (Element syntax)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[:Knows]->()-[:Knows]->(c:Person)
+COLUMNS (c.firstName AS firstName)
+
+-- name: f12_is_label
+-- graph: snb
+-- tags: fixed, is-label
+-- source: PM (Element syntax)
+MATCH (a IS Person WHERE a.firstName = 'Bryn')-[k IS Knows]->(b IS Person)
+COLUMNS (b.firstName AS firstName)
+
+-- name: f13_short_edge_arrow
+-- graph: snb
+-- tags: fixed, anonymous, short-edge
+-- source: PM (Element syntax)
+-- expect: [["Yan"]]
+MATCH (a:Person WHERE a.id = 8)->(b:Person)
+COLUMNS (b.firstName AS firstName)
+
+-- name: f14_vertex_only
+-- graph: snb
+-- tags: vertex-only, element-where
+-- source: PM
+MATCH (p:Person WHERE p.age > 40)
+COLUMNS (p.firstName AS firstName, p.age AS age)
+
+-- name: f15_column_expressions
+-- graph: snb
+-- tags: fixed, expressions
+-- source: PM (The COLUMNS clause)
+MATCH (a:Person)-[k:Knows]->(b:Person)
+COLUMNS (a.firstName || '->' || b.firstName AS pair, a.age + b.age AS age_sum, k.weight * 10 AS w10)
+
+-- name: f16_triangle_cycle
+-- graph: snb
+-- tags: fixed, cycle, chain
+-- source: PM (Longer patterns; variable reuse)
+MATCH (a:Person)-[k1:Knows]->(b:Person)-[k2:Knows]->(c:Person)-[k3:Knows]->(a:Person)
+COLUMNS (a.id AS a, b.id AS b, c.id AS c)
+
+-- name: f17_where_is_null
+-- graph: snb
+-- tags: vertex-only, where, null
+-- source: PM
+MATCH (p:Person WHERE p.city IS NULL)
+COLUMNS (p.firstName AS firstName, p.city AS city)
+
+-- name: f18_where_compare_vertices
+-- graph: snb
+-- tags: fixed, where
+-- source: PM (Filtering on the whole pattern)
+MATCH (a:Person)-[k:Knows]->(b:Person)
+WHERE a.age > b.age
+COLUMNS (a.firstName AS older, b.firstName AS younger)
+
+-- name: f19_shared_variable_fork
+-- graph: snb
+-- tags: fixed, multi-pattern, where
+-- source: PM (Longer and multiple patterns)
+MATCH (a:Person)-[k:Knows]->(b:Person), (a:Person)-[k2:Knows]->(c:Person)
+WHERE b.id < c.id
+COLUMNS (a.id AS a, b.id AS b, c.id AS c)
+
+-- name: f20_where_or_in
+-- graph: snb
+-- tags: fixed, where
+-- source: PM
+MATCH (a:Person)-[k:Knows]->(b:Person)
+WHERE a.city IN ('Berlin', 'London') OR b.age >= 50
+COLUMNS (a.firstName AS a, b.firstName AS b)
+
+-- name: f21_no_columns_alias
+-- graph: snb
+-- tags: fixed, column-naming
+-- source: SP (COLUMNS (b.firstName) without alias)
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->(b:Person)
+COLUMNS (b.firstName)
+
+-- name: q01_exact_two
+-- graph: snb
+-- tags: quantifier, exact
+-- source: PF (Quantifiers: {n})
+-- note: DuckPGQ returns one row per (source, destination) pair
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->{2}(b:Person)
+COLUMNS (b.id AS id)
+
+-- name: q02_range_1_3
+-- graph: snb
+-- tags: quantifier, range
+-- source: PF (Quantifiers: {n,m})
+MATCH (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->{1,3}(b:Person)
+COLUMNS (b.id AS id)
+
+-- name: q03_range_2_3_shortest
+-- graph: snb
+-- tags: quantifier, range, any-shortest, path-length
+-- source: PF (Quantifiers, school example adapted)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->{2,3}(b:Person)
+COLUMNS (b.firstName AS name, path_length(p) AS length)
+
+-- name: q04_shortest_plus
+-- graph: snb
+-- tags: quantifier, plus, any-shortest, path-length
+-- source: PF (first example)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->+(b:Person)
+COLUMNS (path_length(p) AS length, b.firstName AS firstName)
+
+-- name: q05_shortest_star
+-- graph: snb
+-- tags: quantifier, star, any-shortest, zero-length
+-- source: PF (Quantifiers: *)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->*(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q06_zero_zero
+-- graph: snb
+-- tags: quantifier, zero-length
+-- source: PF ({0,0} matches only the source vertex)
+MATCH p = ANY SHORTEST (a:Person WHERE a.id <= 3)-[k:Knows]->{0,0}(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS length)
+
+-- name: q07_upto_two
+-- graph: snb
+-- tags: quantifier, upper-only, zero-length
+-- source: PF (Quantifiers: {,m})
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Bryn')-[k:Knows]->{,2}(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q08_at_least_two
+-- graph: snb
+-- tags: quantifier, lower-only, any-shortest
+-- source: PF (Quantifiers: {n,})
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->{2,}(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q09_undirected_quantified
+-- graph: snb
+-- tags: quantifier, direction-any
+-- source: PF (Quantifiers can be used on edges with any direction)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Hans')-[k:Knows]-{1,2}(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q10_left_quantified
+-- graph: snb
+-- tags: quantifier, direction-left
+-- source: PF
+-- expect: [["Ali", 3], ["Bryn", 2], ["Jan", 1], ["Lea", 1], ["Mia", 2], ["Otto", 2]]
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Hans')<-[k:Knows]-{1,3}(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q11_quantified_edge_where
+-- graph: snb
+-- tags: quantifier, plus, element-where, any-shortest
+-- source: PF (A WHERE inside a quantified edge applies to every edge)
+-- expect: [["Hans", 1], ["Jan", 2], ["Lea", 3], ["Mia", 2], ["Otto", 1]]
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows WHERE k.weight <= 2]->+(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q12_all_pairs_shortest
+-- graph: snb
+-- tags: quantifier, plus, any-shortest, all-pairs
+-- source: PF
+MATCH p = ANY SHORTEST (a:Person)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS length)
+
+-- name: q13_self_reach_via_cycle
+-- graph: snb
+-- tags: quantifier, plus, cycle, any-shortest
+-- source: PF (a vertex can reach itself through a cycle)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Zoe')-[k:Knows]->+(b:Person)
+COLUMNS (b.firstName AS firstName, path_length(p) AS length)
+
+-- name: q14_isolated_star
+-- graph: snb
+-- tags: quantifier, star, zero-length
+-- source: PF (lower bound 0 matches the source itself)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Ivy')-[k:Knows]->*(b:Person)
+COLUMNS (a.firstName AS a, b.firstName AS b, path_length(p) AS length)
+
+-- name: q15_path_length_case
+-- graph: snb
+-- tags: quantifier, any-shortest, expressions
+-- source: PF (Retrieving the path: functions inside expressions)
+-- expect: [["Ali", "direct", 10], ["Bryn", "direct", 10], ["Hans", "direct", 10], ["Jan", "indirect", 20], ["Lea", "indirect", 30], ["Mia", "indirect", 20], ["Otto", "direct", 10]]
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Jan')-[k:Knows]->+(b:Person)
+COLUMNS (b.firstName AS name,
+         CASE WHEN path_length(p) = 1 THEN 'direct' ELSE 'indirect' END AS contact,
+         path_length(p) * 10 AS cost)
+
+-- name: q16_bounded_no_shortest_pairs
+-- graph: snb
+-- tags: quantifier, range, all-pairs
+-- source: PF (bounded quantifier without ANY SHORTEST)
+MATCH (a:Person)-[k:Knows]->{1,2}(b:Person)
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: q17_quantified_then_fixed
+-- graph: snb
+-- tags: quantifier, chain
+-- source: PF (pattern mixing quantified and fixed edges)
+MATCH (a:Person WHERE a.firstName = 'Bryn')-[k:Knows]->{1,2}(b:Person)-[k2:Knows]->(c:Person)
+COLUMNS (b.id AS b, c.id AS c)
+
+-- name: s01_anonymous_to_university
+-- graph: school
+-- tags: fixed, anonymous, label-inference
+-- source: PM (Element syntax, first example)
+-- expect: [["VU"]]
+MATCH (a:Student WHERE a.name = 'Ana')-[:Knows]->()-[]->(u:University)
+COLUMNS (u.name AS name)
+
+-- name: s02_label_disjunction
+-- graph: school
+-- tags: fixed, label-disjunction
+-- source: PM (Element syntax: Knows|StudyAt)
+-- expect: [["Ben"], ["Cas"], ["UvA"]]
+MATCH (a:Student WHERE a.name = 'Ana')-[e:Knows|StudyAt]->(b:Student|University)
+COLUMNS (b.name AS name)
+
+-- name: s03_cross_table_edge
+-- graph: school
+-- tags: fixed, multi-table
+-- source: PM
+MATCH (s:Student)-[sa:StudyAt]->(u:University)
+COLUMNS (s.name AS student, u.name AS university)
+
+-- name: s04_shortest_2_3
+-- graph: school
+-- tags: quantifier, range, any-shortest, path-length
+-- source: PF (Quantifiers: Ana knows Cas directly but {2,3} returns the path through Ben)
+MATCH p = ANY SHORTEST (a:Student WHERE a.name = 'Ana')-[k:Knows]->{2,3}(b:Student)
+COLUMNS (b.name AS name, path_length(p) AS length)
+
+-- name: s05_shortest_since_filter
+-- graph: school
+-- tags: quantifier, plus, element-where, any-shortest
+-- source: PF (friendships made in 2020 or later)
+-- expect: [["Cas", 1], ["Dee", 2]]
+MATCH p = ANY SHORTEST (a:Student WHERE a.name = 'Ana')-[k:Knows WHERE k.since >= 2020]->+(b:Student)
+COLUMNS (b.name AS name, path_length(p) AS length)
+
+-- name: s06_shortest_case_cost
+-- graph: school
+-- tags: quantifier, plus, any-shortest, expressions
+-- source: PF (Retrieving the path; rowid-based columns dropped)
+-- expect: [["Ben", "direct", 10], ["Cas", "direct", 10], ["Dee", "indirect", 20]]
+MATCH p = ANY SHORTEST (a:Student WHERE a.name = 'Ana')-[k:Knows]->+(b:Student)
+COLUMNS (b.name AS name,
+         CASE WHEN path_length(p) = 1 THEN 'direct' ELSE 'indirect' END AS contact,
+         path_length(p) * 10 AS cost)
+
+-- name: s07_undirected_two_table_quantified
+-- graph: school
+-- tags: quantifier, direction-any, multi-table
+-- source: PF (-[s:StudyAt]-{2,2} alternates between two vertex tables)
+MATCH p = ANY SHORTEST (a:Student)-[s:StudyAt]-{2,2}(b:Student)
+COLUMNS (a.name AS a, b.name AS b, path_length(p) AS length)
+
+-- name: s08_optional_edge
+-- graph: school
+-- tags: optional
+-- source: PM (Optional edges)
+MATCH (s:Student)-[sa:StudyAt]->?(u:University)
+COLUMNS (s.name AS student, u.name AS university)
+
+-- name: s09_unlabeled_vertex_inference
+-- graph: school
+-- tags: fixed, label-inference
+-- source: PM (Vertices without a label)
+-- expect: [["Ana", "UvA"], ["Ben", "VU"]]
+MATCH (s:Student)-[sa:StudyAt]->(u)
+COLUMNS (s.name AS student, u.name AS university)
+
+-- name: s10_edge_since_columns
+-- graph: school
+-- tags: fixed, edge-props, where
+-- source: PM (Whole elements example, flattened)
+MATCH (a:Student WHERE a.name = 'Ana')-[k:Knows]->(b:Student)
+COLUMNS (b.id AS id, b.name AS name, k.since AS since)
+
+-- name: s11_anonymous_labeled_mid
+-- graph: school
+-- tags: fixed, anonymous, multi-table
+-- source: PM (Element syntax, first example, with labels the released duckpgq requires)
+MATCH (a:Student WHERE a.name = 'Ana')-[:Knows]->(:Student)-[:StudyAt]->(u:University)
+COLUMNS (u.name AS name)
+
+-- name: s12_left_cross_table
+-- graph: school
+-- tags: fixed, direction-left, multi-table
+-- source: PM (Edge directions)
+MATCH (u:University)<-[sa:StudyAt]-(s:Student)
+COLUMNS (u.name AS university, s.name AS student)
+
+-- name: q18_shortest_plus_case_sub
+-- graph: snb
+-- tags: quantifier, plus, any-shortest, expressions
+-- source: PF (Retrieving the path; expression variant supported by released duckpgq)
+MATCH p = ANY SHORTEST (a:Person WHERE a.firstName = 'Bryn')-[k:Knows]->+(b:Person)
+COLUMNS (b.firstName AS name, path_length(p) AS length)
+
+-- name: q19_exact_three_undirected
+-- graph: snb
+-- tags: quantifier, exact, direction-any
+-- source: PF
+MATCH (a:Person WHERE a.firstName = 'Zoe')-[k:Knows]-{3}(b:Person)
+COLUMNS (b.firstName AS name)
+
+-- name: e01_quote_in_literal
+-- graph: snb
+-- tags: vertex-only, quoting
+-- source: harness edge case
+MATCH (p:Person WHERE p.firstName = 'D''Arcy')
+COLUMNS (p.lastName AS lastName)
+
+-- name: e02_case_insensitive_labels
+-- graph: snb
+-- tags: fixed, case-insensitive
+-- source: PM (Labels and variable names are case-insensitive)
+MATCH (a:person WHERE a.firstName = 'Jan')-[k:KNOWS]->(b:PERSON)
+COLUMNS (b.firstName AS firstName)
+
+-- name: e03_null_equality_excluded
+-- graph: snb
+-- tags: fixed, where, null
+-- source: harness edge case (NULL = NULL is not true)
+MATCH (a:Person)-[k:Knows]-(b:Person)
+WHERE a.city = b.city
+COLUMNS (a.firstName AS a, b.firstName AS b)
+
+-- name: e04_where_like_between
+-- graph: snb
+-- tags: fixed, where
+-- source: harness edge case
+MATCH (a:Person)-[k:Knows]->(b:Person)
+WHERE b.lastName LIKE '%e%' AND k.weight BETWEEN 2 AND 4
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: x01_unknown_label
+-- graph: snb
+-- tags: error
+-- source: PM (binder errors)
+-- expect-error: true
+MATCH (a:Robot)-[k:Knows]->(b:Person)
+COLUMNS (b.id AS id)
+
+-- name: x02_unknown_property
+-- graph: snb
+-- tags: error
+-- source: harness edge case
+-- expect-error: true
+MATCH (a:Person)-[k:Knows]->(b:Person)
+COLUMNS (b.shoeSize AS s)
+
+-- name: x03_syntax_error
+-- graph: snb
+-- tags: error
+-- source: harness edge case
+-- expect-error: true
+MATCH (a:Person)-[k:Knows->(b:Person)
+COLUMNS (b.id AS id)
+
+-- name: x04_unbounded_without_shortest
+-- graph: snb
+-- tags: extension, quantifier, plus
+-- source: PF (DuckPGQ requires ANY SHORTEST for unbounded quantifiers; PLAN.md scope allows them with a cycle guard)
+-- note: SQLitePGQ extension; reference = same pattern with ANY SHORTEST (one row per reachable pair)
+-- ref-query: MATCH p = ANY SHORTEST (a:Person)-[k:Knows]->+(b:Person) COLUMNS (a.id AS a, b.id AS b)
+MATCH (a:Person)-[k:Knows]->+(b:Person)
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: x07_unbounded_star_without_shortest
+-- graph: rnd
+-- tags: extension, quantifier, star
+-- source: PLAN.md scope (unbounded * with cycle guard)
+-- ref-query: MATCH p = ANY SHORTEST (a:N WHERE a.val < 50)-[e:L]->*(b:N) COLUMNS (a.id AS a, b.id AS b)
+MATCH (a:N WHERE a.val < 50)-[e:L]->*(b:N)
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: x05_unbound_variable
+-- graph: snb
+-- tags: error
+-- source: harness edge case
+-- expect-error: true
+MATCH (a:Person)-[k:Knows]->(b:Person)
+COLUMNS (z.id AS id)
+
+-- name: x06_float_bound
+-- graph: snb
+-- tags: error, quantifier
+-- source: PF (Quantifier bound must be an unsigned integer)
+-- expect-error: true
+MATCH (a:Person)-[k:Knows]->{1.5}(b:Person)
+COLUMNS (b.id AS id)
+
+-- name: r01_all_links
+-- graph: rnd
+-- tags: fixed, multigraph, self-loop
+-- source: random graph
+MATCH (a:N)-[e:L]->(b:N)
+COLUMNS (a.id AS a, b.id AS b, e.w AS w)
+
+-- name: r02_two_hop_multiset
+-- graph: rnd
+-- tags: fixed, chain, multigraph
+-- source: random graph (duplicates must be preserved)
+MATCH (a:N WHERE a.color = 'red')-[e1:L]->(b:N)-[e2:L]->(c:N)
+COLUMNS (a.id AS a, b.id AS b, c.id AS c)
+
+-- name: r03_undirected_self_loops
+-- graph: rnd
+-- tags: fixed, direction-any, self-loop
+-- source: random graph
+MATCH (a:N WHERE a.id <= 10)-[e:L]-(b:N)
+COLUMNS (a.id AS a, b.id AS b, e.w AS w)
+
+-- name: r04_triangles
+-- graph: rnd
+-- tags: fixed, cycle
+-- source: random graph
+MATCH (a:N)-[e1:L]->(b:N)-[e2:L]->(c:N)-[e3:L]->(a:N)
+COLUMNS (a.id AS a, b.id AS b, c.id AS c)
+
+-- name: r05_pairs_1_3
+-- graph: rnd
+-- tags: quantifier, range, all-pairs
+-- source: random graph
+MATCH (a:N WHERE a.val < 30)-[e:L]->{1,3}(b:N)
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: r06_all_pairs_shortest
+-- graph: rnd
+-- tags: quantifier, plus, any-shortest, all-pairs
+-- source: random graph
+MATCH p = ANY SHORTEST (a:N)-[e:L]->+(b:N)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len)
+
+-- name: r07_undirected_shortest_star
+-- graph: rnd
+-- tags: quantifier, star, direction-any, any-shortest
+-- source: random graph
+MATCH p = ANY SHORTEST (a:N WHERE a.color = 'green')-[e:L]-*(b:N)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len)
+
+-- name: r08_shortest_2_4
+-- graph: rnd
+-- tags: quantifier, range, any-shortest
+-- source: random graph
+MATCH p = ANY SHORTEST (a:N WHERE a.id IN (1, 5, 7, 13))-[e:L]->{2,4}(b:N)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len)
+
+-- name: r09_exact_2_undirected_pairs
+-- graph: rnd
+-- tags: quantifier, exact, direction-any
+-- source: random graph
+MATCH (a:N WHERE a.val > 80)-[e:L]-{2}(b:N)
+COLUMNS (a.id AS a, b.id AS b)
+
+-- name: r10_shortest_then_filter_columns
+-- graph: rnd
+-- tags: quantifier, plus, any-shortest, where
+-- source: random graph
+MATCH p = ANY SHORTEST (a:N WHERE a.id = 1)-[e:L]->+(b:N WHERE b.color IS NOT NULL)
+COLUMNS (b.id AS b, b.color AS color, path_length(p) AS len)

@@ -1,0 +1,7 @@
+CREATE PROPERTY GRAPH wgraph
+VERTEX TABLES (City)
+EDGE TABLES (
+  Road SOURCE KEY (src) REFERENCES City (id)
+       DESTINATION KEY (dst) REFERENCES City (id)
+       LABEL Road COST w
+)

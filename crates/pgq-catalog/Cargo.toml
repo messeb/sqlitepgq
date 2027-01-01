@@ -1,0 +1,13 @@
+[package]
+name = "pgq-catalog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Graph Catalog bounded context of SQLitePGQ: property-graph model, definition rules, repository and event ports (no SQLite)"
+
+[dependencies]
+pgq-parser = { path = "../pgq-parser" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

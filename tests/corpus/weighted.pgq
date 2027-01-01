@@ -1,0 +1,214 @@
+-- Phase-2 corpus: weighted / cheapest paths (graph wgraph, DDL with COST w) and phase-2 error cases.
+-- Oracle: tests/pathoracle.py (brute force + Dijkstra); DuckPGQ has no cheapest-path selectors.
+
+-- name: w01_any_cheapest_plus
+-- graph: wgraph
+-- tags: cheapest, any-cheapest, unbounded
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "w"}
+-- note: A->L: cheap 3-hop route (12) beats direct edge (20); A->D tie at cost 3
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w02_all_cheapest_ties
+-- graph: wgraph
+-- tags: cheapest, all-cheapest, ties, zero-weight
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ALL CHEAPEST", "cost": "w"}
+-- note: A->D has two cheapest paths (A-B-C-D, A-E-D); A->F inherits both via the zero-weight edge
+MATCH p = ALL CHEAPEST (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w03_cheapest_3_bounded
+-- graph: wgraph
+-- tags: cheapest, cheapest-k
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": 5, "mode": "WALK", "sel": "CHEAPEST k", "k": 3, "cost": "w"}
+MATCH p = CHEAPEST 3 (a:City WHERE a.id = 1)-[r:Road]->{1,5}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w04_override_cost_toll
+-- graph: wgraph
+-- tags: cheapest, cost-override, zero-weight
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": 5, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "toll"}
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST r.toll]->{1,5}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w05_all_cheapest_toll_bounded
+-- graph: wgraph
+-- tags: cheapest, all-cheapest, cost-override, self-loop
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": 4, "mode": "WALK", "sel": "ALL CHEAPEST", "cost": "toll"}
+-- note: zero-toll self-loop B->B creates many equal-cost walks within the bound
+MATCH p = ALL CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST r.toll]->{1,4}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w06_cheapest_edge_where
+-- graph: wgraph
+-- tags: cheapest, element-where
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "w", "ew": "w < 5"}
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road WHERE r.w < 5]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, edges(p) AS e)
+
+-- name: w07_cost_expression_override
+-- graph: wgraph
+-- tags: cheapest, cost-override, expressions
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "w * 2 + toll"}
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST r.w * 2 + r.toll]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, edges(p) AS e)
+
+-- name: w08_all_shortest_with_cost
+-- graph: wgraph
+-- tags: all-shortest, path-cost
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "WALK", "sel": "ALL SHORTEST", "cost": "w"}
+-- note: path_cost works for any selector when edges have a cost
+MATCH p = ALL SHORTEST (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w09_any_cheapest_trail
+-- graph: wgraph
+-- tags: cheapest, trail
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 4", "dir": "out", "min": 2, "max": null, "mode": "TRAIL", "sel": "ANY CHEAPEST", "cost": "w"}
+MATCH p = ANY CHEAPEST TRAIL (a:City WHERE a.id = 4)-[r:Road]->{2,}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w10_cheapest_undirected
+-- graph: wgraph
+-- tags: cheapest, direction-any
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 12", "dir": "any", "min": 1, "max": 3, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "w"}
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 12)-[r:Road]-{1,3}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, edges(p) AS e)
+
+-- name: w11_cheapest_star_isolated
+-- graph: wgraph
+-- tags: cheapest, star, zero-length
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id IN (13, 6)", "dir": "out", "min": 0, "max": null, "mode": "WALK", "sel": "ANY CHEAPEST", "cost": "w"}
+-- note: length-0 path has cost 0
+MATCH p = ANY CHEAPEST (a:City WHERE a.id IN (13, 6))-[r:Road]->*(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, path_length(p) AS len)
+
+-- name: w12_all_cheapest_acyclic
+-- graph: wgraph
+-- tags: cheapest, all-cheapest, acyclic
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "ACYCLIC", "sel": "ALL CHEAPEST", "cost": "toll"}
+MATCH p = ALL CHEAPEST ACYCLIC (a:City WHERE a.id = 1)-[r:Road COST r.toll]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: w13_shortest_2_groups
+-- graph: wgraph
+-- tags: shortest-k-groups
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": 5, "mode": "WALK", "sel": "SHORTEST k GROUPS", "k": 2}
+MATCH p = SHORTEST 2 GROUPS (a:City WHERE a.id = 1)-[r:Road]->{1,5}(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_length(p) AS len, vertices(p) AS v, edges(p) AS e)
+
+-- name: w14_cheapest_2_trail_unbounded
+-- graph: wgraph
+-- tags: cheapest-k, trail
+-- source: core_extension_builder phase-2 API (COST, ANY/ALL CHEAPEST, CHEAPEST k, path_cost)
+-- oracle: brute
+-- spec: {"v": "City", "key": "id", "e": "Road", "es": "src", "ed": "dst", "src": "id = 1", "dir": "out", "min": 1, "max": null, "mode": "TRAIL", "sel": "CHEAPEST k", "k": 2, "cost": "w"}
+MATCH p = CHEAPEST 2 TRAIL (a:City WHERE a.id = 1)-[r:Road]->+(b:City)
+COLUMNS (a.id AS a, b.id AS b, path_cost(p) AS cost, vertices(p) AS v, edges(p) AS e)
+
+-- name: x10_path_cost_without_cost
+-- graph: snb
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: edges without COST
+MATCH p = ANY SHORTEST (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (b.id AS b, path_cost(p) AS cost)
+
+-- name: x11_negative_cost
+-- graph: wgraph
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: costs must be >= 0
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST r.w - 3]->+(b:City)
+COLUMNS (b.id AS b, path_cost(p) AS cost)
+
+-- name: x12_null_cost
+-- graph: wgraph
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: costs must be non-NULL
+MATCH p = ANY CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST NULLIF(r.toll, 1)]->+(b:City)
+COLUMNS (b.id AS b, path_cost(p) AS cost)
+
+-- name: x13_shortest_zero
+-- graph: snb
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: k must be positive
+MATCH p = SHORTEST 0 (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (b.id AS b)
+
+-- name: x14_all_cheapest_zero_cycle_infinite
+-- graph: wgraph
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: zero-cost self-loop B->B: infinitely many cheapest walks, must error (rejected or max_paths), not hang
+MATCH p = ALL CHEAPEST (a:City WHERE a.id = 1)-[r:Road COST r.toll]->+(b:City)
+COLUMNS (b.id AS b, path_cost(p) AS cost)
+
+-- name: x15_two_quantified_with_selector
+-- graph: snb
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: at most one quantified edge with non-default selectors
+MATCH p = SHORTEST 2 (a:Person WHERE a.id = 1)-[k:Knows]->{1,2}(b:Person)-[k2:Knows]->{1,2}(c:Person)
+COLUMNS (c.id AS c)
+
+-- name: x16_all_walk_unbounded
+-- graph: snb
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: ALL walks over a cycle are infinite
+MATCH p = ALL (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (b.id AS b)
+
+-- name: x17_cheapest_without_cost
+-- graph: snb
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: no COST on Knows
+MATCH p = ANY CHEAPEST (a:Person WHERE a.id = 1)-[k:Knows]->+(b:Person)
+COLUMNS (b.id AS b)
+
+-- name: x18_max_paths_exceeded
+-- graph: rnd
+-- tags: error, phase2
+-- source: core_extension_builder phase-2 API
+-- expect-error: true
+-- note: undirected trails on the random multigraph exceed max_paths (default 1,000,000)
+MATCH p = ALL TRAIL (a:N)-[l:L]-+(b:N)
+COLUMNS (a.id AS a, b.id AS b)
