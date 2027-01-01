@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Per-connection plan and CSR caches
 - Differential tests against DuckDB + DuckPGQ and a brute-force path oracle
 - CI, dependency checks and community files
+- Docker image for testing, with a `sqlite3` shell and a libSQL server
 
 ### Changed
 
@@ -27,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Stale `csr` results after another connection changed an attached database
 - A transaction left open when `pgq_create_graph` hit a busy database
 - Process crash when a `graph_table` read itself
+- `pgq_cache_stats()` and `pgq_describe_graph()` failed on strict SQLite builds such as Ubuntu's
 
 ### Security
 

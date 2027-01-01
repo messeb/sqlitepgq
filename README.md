@@ -36,7 +36,14 @@ Then load the extension in the `sqlite3` shell:
 .load ./target/release/libsqlitepgq
 ```
 
-The [installation guide](docs/installation.md) covers Python, Linux and troubleshooting.
+Or try it in Docker, without installing Rust:
+
+```sh
+docker build -t sqlitepgq .
+docker run --rm -it sqlitepgq pgq-shell
+```
+
+See [Docker](docs/docker.md) for connecting a database tool such as TablePlus. The [installation guide](docs/installation.md) covers Python, Linux and troubleshooting.
 
 ## Quick start
 
@@ -91,6 +98,7 @@ SELECT b FROM friends WHERE a = 'Alice';  -- Bob
 | Topic | |
 | --- | --- |
 | [Installation](docs/installation.md) | Build, load, troubleshoot |
+| [Docker](docs/docker.md) | Test shell, TablePlus |
 | [SQL reference](docs/sql-reference.md) | All functions and tables, more examples |
 | [Feature matrix](docs/features.md) | Supported, partial and missing features |
 | [Query semantics](docs/semantics.md) | Walks, selectors, modes, costs |

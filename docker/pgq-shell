@@ -1,0 +1,6 @@
+#!/bin/sh
+# sqlite3 with SQLitePGQ loaded. Without arguments: in-memory demo graph.
+if [ $# -eq 0 ]; then
+  exec sqlite3 -cmd ".load /extensions/libsqlitepgq" -cmd ".mode box" -cmd ".read /demo.sql" :memory:
+fi
+exec sqlite3 -cmd ".load /extensions/libsqlitepgq" -cmd ".mode box" "$@"
