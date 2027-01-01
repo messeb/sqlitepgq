@@ -1,6 +1,6 @@
 # Docker
 
-The image is for testing. It contains a `sqlite3` shell and a server for database tools, both with SQLitePGQ loaded.
+The image is for testing. It contains a `sqlite3` shell and a server for database tools, both with SQLitePGQ loaded. It is based on Ubuntu 26.04.
 
 ```sh
 docker build -t sqlitepgq .
@@ -25,6 +25,8 @@ To open a database file from the current folder:
 ```sh
 docker run --rm -it -v "$PWD:/data" sqlitepgq pgq-shell /data/my.db
 ```
+
+On Linux, add `--user "$(id -u):$(id -g)"`. The container does not run as root and could not write to your folder otherwise.
 
 ## TablePlus
 
