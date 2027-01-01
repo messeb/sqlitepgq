@@ -1,6 +1,8 @@
 # Installation
 
-There are no prebuilt binaries yet, so build the extension from source.
+Releases on the [GitHub releases page](https://github.com/messeb/sqlitepgq/releases) include prebuilt libraries for Linux (x86_64, arm64) and macOS (arm64). Unpack the archive and continue with [Load it](#load-it). The libraries are not signed, so macOS may block a downloaded one. Remove the mark with `xattr -d com.apple.quarantine libsqlitepgq.dylib`.
+
+For other platforms, or if there is no release yet, build from source.
 
 ## Requirements
 

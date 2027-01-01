@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - Property graphs over existing tables with `CREATE PROPERTY GRAPH`, stored in the database file
@@ -16,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and this proj
 - Differential tests against DuckDB + DuckPGQ and a brute-force path oracle
 - CI, dependency checks and community files
 - Docker image for testing, with a `sqlite3` shell and a libSQL server
+- Release workflow for prebuilt libraries and a Docker Hub image
 
 ### Changed
 

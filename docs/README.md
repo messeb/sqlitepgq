@@ -14,4 +14,5 @@
 - [Domain-driven design](ddd/README.md): contexts, layering rules, glossary
 - [Decision records](adr/)
 - [Tests](../tests/README.md) and [benchmark results](../bench/results.md)
+- [Releasing](releasing.md): publish a version to GitHub and Docker Hub
 - [History](history/README.md): the original research and plans
